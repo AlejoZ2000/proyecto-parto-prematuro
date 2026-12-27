@@ -31,6 +31,12 @@ Fecha inicial: 27 de diciembre de 2026.
 - Verificación con Streamlit AppTest: carga inicial, ejemplo sintético y predicción individual sin excepciones. La plantilla sintética produjo dos predicciones mediante el flujo compartido de validación e inferencia. La limpieza de un directorio temporal del entorno mostró un aviso de permisos al finalizar.
 - Pendiente: comprobación visual en navegador y actualización del servicio de Render por el usuario.
 
+## Legibilidad de resultados
+
+- `app.py` muestra la clasificación completa en un bloque propio, permite consultar métricas por modelo y conjunto, presenta matrices y gráficas con más espacio y ofrece detalle por fila del CSV.
+- AppTest verificó la carga, el ejemplo sintético y la predicción individual sin excepciones; la inferencia de lote produjo dos filas. El entorno notificó un problema de permisos al limpiar un directorio temporal al finalizar.
+- La comprobación visual en navegador quedó pendiente: el servidor local rechazó la conexión. También queda pendiente comprobar la vista móvil y la carga de CSV desde el navegador.
+
 ## Siguiente acción
 
 - Repositorio público actualizado en GitHub (`AlejoZ2000/proyecto-parto-prematuro`), listo para que el usuario lo enlace en Render usando `render.yaml`.

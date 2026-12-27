@@ -56,7 +56,7 @@ def render_confusion_matrix(cm, title="Matriz de confusión"):
         columns=["Predicho: A término", "Predicho: Prematuro"],
     )
     st.caption(f"{title} — Clase positiva: Prematuro (<37 semanas)")
-    st.dataframe(df_cm, use_container_width=True)
+    st.table(df_cm)
 
 
 def build_synthetic_template():
@@ -99,7 +99,16 @@ def main():
         .stTabs [data-baseweb="tab-list"] { gap: .5rem; border-bottom: 1px solid #d4e2e6; }
         .stTabs [data-baseweb="tab"] { padding: .8rem 1rem; font-weight: 600; white-space: normal; }
         .stTabs [aria-selected="true"] { color: #12675f; }
-        div[data-testid="stMetric"] { background: white; border: 1px solid #dce9e9; border-radius: 14px; padding: 1rem; }
+        div[data-testid="stMetric"] { background: white; border: 1px solid #dce9e9; border-radius: 14px; padding: 1rem; height: auto; }
+        div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] > div,
+        div[data-testid="stMetricLabel"] p { white-space: normal !important; overflow-wrap: anywhere; overflow: visible !important; text-overflow: clip !important; }
+        div[data-testid="stMetricValue"] { font-size: clamp(1.35rem, 2.4vw, 2rem); line-height: 1.25; }
+        div[data-testid="stMarkdownContainer"] code { white-space: normal; overflow-wrap: anywhere; }
+        .stTabs [data-baseweb="tab"] { height: auto; min-height: 3rem; }
+        div[data-testid="stFormSubmitButton"] button { background: #146d68; color: white; border: 0; font-weight: 600; }
+        div[data-testid="stFormSubmitButton"] button:hover { background: #0d5551; color: white; }
+        .result-label { font-size: .9rem; color: #476472; margin-bottom: .4rem; }
+        .result-text { color: #143f49; font-size: 1.2rem; line-height: 1.45; font-weight: 650; overflow-wrap: anywhere; }
         div[data-testid="stForm"] { background: white; border: 1px solid #dce9e9; border-radius: 16px; padding: 1.3rem; }
         .stButton button[kind="primary"], .stFormSubmitButton button { border-radius: 9px; }
         @media (max-width: 640px) { .block-container { padding-top: 1rem; } .hero { padding: 1.4rem; } }
@@ -224,10 +233,13 @@ def main():
                 res = predict_batch(df_val, bundle).iloc[0]
                 st.subheader("Resultado de la estimación")
                 st.write("La probabilidad es la salida del modelo; la clasificación se obtiene comparándola con el umbral elegido en validación.")
-                m1, m2, m3 = st.columns(3)
-                m1.metric("Probabilidad estimada (<37 sem)", f"{res['probabilidad_prematuro']:.2%}")
-                m2.metric("Clasificación experimental", res["etiqueta_experimental"])
-                m3.metric("Umbral / Versión", f"{res['umbral_aplicado']:.3f} / v{res['modelo_version']}")
+                m1, m2 = st.columns(2)
+                m1.metric("Probabilidad estimada de prematuridad (<37 semanas)", f"{res['probabilidad_prematuro']:.2%}")
+                m2.metric("Umbral aplicado", f"{res['umbral_aplicado']:.3f}")
+                with st.container(border=True):
+                    st.markdown("**Clasificación experimental**")
+                    st.subheader(res["etiqueta_experimental"])
+                    st.caption(f"Versión del modelo: v{res['modelo_version']}")
                 st.info("Salida experimental para análisis académico. No constituye diagnóstico clínico.")
 
     with tab_csv:
@@ -273,7 +285,11 @@ def main():
                         preds_df = predict_batch(df_valid, bundle)
                         st.success(f"Procesadas {len(preds_df):,} filas correctamente en memoria.")
                         st.caption("Vista previa de hasta 50 filas; el archivo descargado contiene todas las predicciones.")
-                        st.dataframe(preds_df.head(50), use_container_width=True)
+                        st.dataframe(preds_df.head(50), width="stretch")
+                        st.caption("Desplace la tabla horizontalmente para ver todas las columnas o consulte una fila completa a continuación.")
+                        row_number = st.number_input("Fila de la vista previa", min_value=1, max_value=min(len(preds_df), 50), value=1, step=1)
+                        row_detail = preds_df.iloc[row_number - 1].astype(str).rename("Valor").rename_axis("Campo").to_frame()
+                        st.table(row_detail)
 
                         csv_out = preds_df.to_csv(index=False).encode("utf-8")
                         st.download_button(
@@ -338,7 +354,10 @@ def main():
                     "Accuracy (0.5)": round(vals["accuracy_05"], 4),
                 }
             )
-        st.dataframe(pd.DataFrame(comp_rows), use_container_width=True)
+        if comp_rows:
+            selected_model = st.selectbox("Modelo para consultar", [row["Modelo"] for row in comp_rows])
+            model_row = next(row for row in comp_rows if row["Modelo"] == selected_model)
+            st.table(pd.DataFrame({"Métrica": list(model_row.keys())[1:], "Valor": list(model_row.values())[1:]}).set_index("Métrica"))
 
         st.markdown("#### Desempeño por conjunto")
         metric_rows = []
@@ -368,7 +387,10 @@ def main():
                         "Brier": round(m["brier_score"], 4),
                     }
                 )
-        st.dataframe(pd.DataFrame(metric_rows), use_container_width=True)
+        if metric_rows:
+            selected_set = st.selectbox("Conjunto para consultar", [row["Conjunto"] for row in metric_rows])
+            selected_row = next(row for row in metric_rows if row["Conjunto"] == selected_set)
+            st.table(pd.DataFrame({"Métrica": list(selected_row.keys())[1:], "Valor": [format_metric(value) for value in list(selected_row.values())[1:]]}).set_index("Métrica"))
 
         if contract["metricas"].get("ecuador_externa") is None:
             st.warning(
@@ -378,13 +400,12 @@ def main():
 
         st.markdown("#### Matrices de confusión")
         st.caption("Las filas muestran el resultado real y las columnas la clasificación del modelo. La diagonal contiene los aciertos; las otras celdas muestran errores.")
-        c_left, c_right = st.columns(2)
-        with c_left:
+        with st.container(border=True):
             render_confusion_matrix(
                 contract["metricas"]["test"]["matriz_confusion"],
                 title="Prueba interna (mes 11-12)",
             )
-        with c_right:
+        with st.container(border=True):
             if contract["metricas"].get("ecuador_externa"):
                 render_confusion_matrix(
                     contract["metricas"]["ecuador_externa"]["matriz_confusion"],
@@ -397,15 +418,14 @@ def main():
                 )
 
         st.markdown("#### Gráficas de entrenamiento y evaluación")
-        g_col1, g_col2 = st.columns(2)
         curvas_p = contract["graficas"].get("curvas_entrenamiento")
         eval_p = contract["graficas"].get("curvas_roc_pr_test")
-        with g_col1:
+        with st.container(border=True):
             if curvas_p and os.path.exists(curvas_p):
                 st.image(curvas_p, caption="Curvas de pérdida y accuracy (MLP)")
             else:
                 st.info("Curvas de entrenamiento no disponibles.")
-        with g_col2:
+        with st.container(border=True):
             if eval_p and os.path.exists(eval_p):
                 st.image(eval_p, caption="Curvas ROC y Precision-Recall (Prueba final)")
             else:
