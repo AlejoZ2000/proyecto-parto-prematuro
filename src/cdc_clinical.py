@@ -186,7 +186,9 @@ def predict_cdc_batch(df_valid, bundle):
     out = df_valid.copy()
     out["puntuacion_experimental"] = np.round(probs, 4)
     out["prediccion_binaria"] = preds
-    out["etiqueta_experimental"] = np.where(preds == 1, "Riesgo elevado (>= umbral)", "Riesgo bajo (< umbral)")
+    out["etiqueta_experimental"] = np.where(
+        preds == 1, "Por encima del umbral de clasificación", "Por debajo del umbral de clasificación"
+    )
     out["umbral_aplicado"] = thr
     out["modelo_version"] = bundle["version"]
     return out, probs

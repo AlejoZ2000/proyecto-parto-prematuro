@@ -218,7 +218,7 @@ def predict_batch_raw(df_valid, bundle):
     out["probabilidad_prematuro"] = np.round(probs, 4)
     out["prediccion_binaria"] = preds
     out["etiqueta_experimental"] = np.where(
-        preds == 1, "Riesgo elevado (>= umbral)", "Riesgo bajo (< umbral)"
+        preds == 1, "Por encima del umbral de clasificación", "Por debajo del umbral de clasificación"
     )
     out["umbral_aplicado"] = thr
     out["modelo_version"] = bundle["version"]

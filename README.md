@@ -6,7 +6,7 @@ Prototipo académico reproducible (Deep Learning 2) para estudiar la relación e
 
 ## Fundamento científico
 
-Basado en una adaptación inspirada para datos tabulares de **Wong et al. (2022)** (*"Development of prognostic model for preterm birth using machine learning in a population-based cohort of Western Australia births between 1980 and 2015"*, *Scientific Reports*, DOI: `10.1038/s41598-022-23782-w`), empleando una red neuronal **MLP** con ponderación de clases (`class_weight='balanced'`) comparada frente a una MLP base sin pesos, Regresión Logística y HistGradientBoosting sobre la misma partición temporal estricta por mes de nacimiento.
+Basado en una adaptación inspirada para datos tabulares de **Wong et al. (2022)** (*"Development of prognostic model for preterm birth using machine learning in a population-based cohort of Western Australia births between 1980 and 2015"*, *Scientific Reports*, DOI: `10.1038/s41598-022-23782-w`), empleando una red neuronal **MLP** tabular (`v3.0.0-dl`, `128-64-32`, sin `class_weight`, umbral `0.15`) comparada frente a una MLP con `class_weight='balanced'` (adaptación propia), Regresión Logística y HistGradientBoosting sobre la misma partición temporal estricta por mes de nacimiento. Se incluye además una demostración académica separada con el modelo clínico `CDC-B` (16 variables, EE. UU.) usando casos sintéticos.
 
 ## Estructura principal
 
@@ -47,4 +47,4 @@ Se incluye `render.yaml` configurado para servicio web Python (`plan: free`) con
 streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
 ```
 
-El modelo Deep Learning seleccionado (`mlp_wong_128_64_32_cw`, v2.0.0-dl) se exporta tanto en formato `.keras` como en pesos ligeros `.npz` verificados numéricamente (`diff < 1e-6`), permitiendo inferencia exacta en Render Free sin cargar TensorFlow en el servidor web. No subir microdatos de `data/raw/` o `data/processed/` a repositorios públicos.
+El modelo Deep Learning activo (`mlp_128_64_32_sin_cw`, **v3.0.0-dl**, 8 variables comunes) y la demostración clínica internacional (`CDC-B`, 16 variables EE. UU.) se exportan tanto en formato `.keras` como en pesos ligeros `.npz` verificados numéricamente (`diff < 1e-6`), permitiendo inferencia exacta en Render Free sin cargar TensorFlow en el servidor web. No subir microdatos de `data/raw/` o `data/processed/` a repositorios públicos.

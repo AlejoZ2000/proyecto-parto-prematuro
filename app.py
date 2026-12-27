@@ -484,8 +484,16 @@ def main():
         )
         curvas_p = contract["graficas"].get("curvas_entrenamiento")
         eval_p = contract["graficas"].get("curvas_roc_pr_test")
+        st.caption(
+            "Modelo v3.0.0-dl (8 variables comunes; cuenta con evaluación exploratoria en Ecuador). "
+            "Para la demostración de 16 variables clínicas en EE. UU., consulte la pestaña 'Demostración clínica internacional (CDC)'."
+        )
         with st.container(border=True):
-            render_png_inline(curvas_p, f"Curvas de pérdida y accuracy ({contract['modelo_seleccionado']})")
+            render_png_inline(curvas_p, f"Curvas de pérdida y accuracy durante el entrenamiento ({contract['modelo_seleccionado']}, umbral Keras 0.50)")
+        st.caption(
+            "Nota: La gráfica muestra la accuracy calculada por época con el umbral por defecto de Keras (0.50, ~0.89), "
+            "mientras que la tabla de desempeño evalúa el modelo con el umbral seleccionado en validación (0.15, accuracy 0.8447 en entrenamiento) para mejorar la detección de partos prematuros."
+        )
         with st.container(border=True):
             render_png_inline(eval_p, f"Curvas ROC y Precision-Recall en prueba interna ({contract['modelo_seleccionado']})")
 
@@ -585,9 +593,9 @@ def main():
                 pred_val = int(out_cdc["prediccion_binaria"].iloc[0])
                 st.metric("Puntuación experimental del modelo (CDC-B)", f"{p_val:.2%}")
                 if pred_val == 1:
-                    st.warning(f"Clasificación experimental: Riesgo elevado (>= umbral {cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo, no diagnóstico.")
+                    st.warning(f"Por encima del umbral de clasificación ({cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
                 else:
-                    st.success(f"Clasificación experimental: Riesgo bajo (< umbral {cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo, no diagnóstico.")
+                    st.success(f"Por debajo del umbral de clasificación ({cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
 
             st.divider()
             st.markdown("#### Evaluación por lote con plantilla sintética (CDC-B)")
@@ -626,21 +634,23 @@ def main():
 
         if cdc_contract is not None:
             st.divider()
-            st.markdown("#### Resultados reales en cohorte EE. UU. (CDC 2022 → 2023 no visto)")
+            st.markdown("#### Resultados del modelo con datos de Estados Unidos")
             st.caption(
-                f"Entrenamiento: CDC 2022 (n={cdc_contract['conteos']['cdc_2022_train']:,}) | "
-                f"Validación: CDC 2023 m5–8 (n={cdc_contract['conteos']['cdc_2023_val_m5_8']:,}) | "
-                f"Prueba no vista: CDC 2023 m9–12 (n={cdc_contract['conteos']['cdc_2023_test_intacto_m9_12']:,}). "
+                f"El entrenamiento se realizó con registros CDC de 2022 (n={cdc_contract['conteos']['cdc_2022_train']:,}), "
+                f"los registros de enero a agosto de 2023 se usaron para validación durante el entrenamiento y selección de umbral "
+                f"(n={cdc_contract['conteos']['cdc_2023_es_m1_4']:,} y n={cdc_contract['conteos']['cdc_2023_val_m5_8']:,}), "
+                f"y los registros de septiembre a diciembre de 2023 (n={cdc_contract['conteos']['cdc_2023_test_intacto_m9_12']:,}) se reservaron para la evaluación final. "
                 "La sensibilidad (recall) indica qué proporción de los partos prematuros reales detectó el modelo. "
+                "Los modelos CDC-A (8 variables, umbral 0.14) y CDC-B (16 variables, umbral 0.16) utilizaron umbrales distintos, por lo que sus diferencias no deben atribuirse únicamente al número de variables. "
                 "Estas cifras corresponden exclusivamente a EE. UU. y no representan validación en Ecuador."
             )
             cdc_rows = []
             for sch_key, sch_label in [("CDC_A_8cols", "CDC-A (8 comunes)"), ("CDC_B_16cols", "CDC-B (16 clínicas)")]:
                 for split_key, split_label in [
-                    ("mlp_train_2022", "Train 2022"),
-                    ("mlp_val_2023_m5_8", "Val 2023 m5–8"),
-                    ("mlp_test_2023_m9_12", "Prueba no vista 2023 m9–12"),
-                    ("mlp_exploratoria_2024", "Exploratoria 2024"),
+                    ("mlp_train_2022", "Entrenamiento (CDC 2022)"),
+                    ("mlp_val_2023_m5_8", "Validación (CDC 2023, mayo–agosto)"),
+                    ("mlp_test_2023_m9_12", "Prueba, septiembre a diciembre de 2023"),
+                    ("mlp_exploratoria_2024", "Evaluación exploratoria de 2024"),
                 ]:
                     m = cdc_contract[sch_key][split_key]
                     cdc_rows.append(
@@ -667,16 +677,16 @@ def main():
             with mc1:
                 render_confusion_matrix(
                     cdc_contract["CDC_A_8cols"]["mlp_test_2023_m9_12"]["matriz_confusion"],
-                    title="CDC-A (8 cols) — Prueba no vista EE. UU. 2023 m9–12",
+                    title="CDC-A (8 cols, umbral 0.14) — Prueba, septiembre a diciembre de 2023 (EE. UU.)",
                 )
             with mc2:
                 render_confusion_matrix(
                     cdc_contract["CDC_B_16cols"]["mlp_test_2023_m9_12"]["matriz_confusion"],
-                    title="CDC-B (16 cols) — Prueba no vista EE. UU. 2023 m9–12",
+                    title="CDC-B (16 cols, umbral 0.16) — Prueba, septiembre a diciembre de 2023 (EE. UU.)",
                 )
 
             with st.container(border=True):
-                render_png_inline(CDC_CURVES_PATH, "Curvas de entrenamiento/validación CDC 2022→2023 (CDC-A vs CDC-B)")
+                render_png_inline(CDC_CURVES_PATH, "Curvas de pérdida y PR-AUC en validación durante el entrenamiento (CDC-A vs CDC-B)")
 
 
 if __name__ == "__main__":
