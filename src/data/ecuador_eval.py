@@ -5,7 +5,7 @@ import zipfile
 import numpy as np
 import pandas as pd
 
-from src.inference import load_artifacts
+from src.inference import _predict_mlp_npz, load_artifacts
 from src.schema import FEATURE_COLUMNS, TARGET_COL
 from src.training.train_and_eval import compute_metrics
 
@@ -41,9 +41,23 @@ def load_and_harmonize_inec(zip_path="data/raw/inec/DATOS_ABIERTOS_ENV_2024.zip"
     hij_vivm = _to_num(raw["hij_vivm"], 0, 20)
     hij_nacm = _to_num(raw["hij_nacm"], 0, 20)
 
+    plur_map = {
+        "Simple": 1,
+        "Doble": 2,
+        "Triple": 3,
+        "Cuádruple": 3,
+    }
+    plur_exact_map = {
+        "Simple": 1,
+        "Doble": 2,
+        "Triple": 3,
+        "Cuádruple": 4,
+    }
+    plur_exact = raw["p_emb"].str.strip().map(plur_exact_map).fillna(1).astype(float)
+
     df["embarazos_previos"] = np.clip(num_emb - 1, 0, 20)
     df["partos_previos"] = np.clip(num_par - 1, 0, 20)
-    df["hijos_vivos_previos"] = np.clip(hij_viv - 1, 0, 20)
+    df["hijos_vivos_previos"] = np.clip(hij_viv - plur_exact, 0, 20)
     df["perdidas_previas"] = np.clip(hij_vivm + hij_nacm, 0, 20)
 
     est_map = {
@@ -69,13 +83,6 @@ def load_and_harmonize_inec(zip_path="data/raw/inec/DATOS_ABIERTOS_ENV_2024.zip"
         "Postgrado": 4,
     }
     df["nivel_educacion"] = raw["niv_inst"].str.strip().map(niv_map).fillna(-1).astype(int)
-
-    plur_map = {
-        "Simple": 1,
-        "Doble": 2,
-        "Triple": 3,
-        "Cuádruple": 3,
-    }
     df["pluralidad"] = raw["p_emb"].str.strip().map(plur_map).fillna(-1).astype(int)
 
     return df.reset_index(drop=True), total_bruto
@@ -90,7 +97,9 @@ def run_ecuador_evaluation():
     X_ec = bundle["preprocessor"].transform(df_ec[FEATURE_COLUMNS]).astype(np.float32)
     y_ec = df_ec[TARGET_COL].values
 
-    if bundle["is_keras"]:
+    if bundle["backend"] == "mlp_npz":
+        probs_ec = _predict_mlp_npz(X_ec, bundle["model"])
+    elif bundle["backend"] == "keras":
         probs_ec = bundle["model"].predict(X_ec, batch_size=2048, verbose=0).ravel()
     else:
         probs_ec = bundle["model"].predict_proba(X_ec)[:, 1]
@@ -99,7 +108,7 @@ def run_ecuador_evaluation():
     metrics_ec["total_bruto"] = int(total_bruto)
     metrics_ec["excluidos_sin_sem_gest"] = int(total_bruto - len(df_ec))
 
-    contract["prueba_ecuador_externa"] = "INEC Ecuador ENV 2024 (Datos Abiertos)"
+    contract["prueba_ecuador_externa"] = "INEC Ecuador ENV 2024 (reevaluacion exploratoria)"
     contract["metricas"]["ecuador_externa"] = metrics_ec
 
     with open("artifacts/results/resultados.json", "w", encoding="utf-8") as f:

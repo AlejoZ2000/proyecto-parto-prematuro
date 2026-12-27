@@ -2,34 +2,40 @@
 
 Prototipo académico reproducible (Deep Learning 2) para estudiar la relación entre factores maternos, antecedentes obstétricos previos y pluralidad con nacimientos prematuros (`<37` semanas de gestación), utilizando registros públicos oficiales de nacidos vivos.
 
-> **Aviso:** Prototipo académico experimental. No tiene uso clínico ni realiza diagnóstico.
+> **Aviso:** Prototipo académico experimental (análisis retrospectivo sobre registros de nacidos vivos). No tiene uso clínico ni realiza diagnóstico.
+
+## Fundamento científico
+
+Basado en una adaptación inspirada para datos tabulares de **Wong et al. (2022)** (*"Development of prognostic model for preterm birth using machine learning in a population-based cohort of Western Australia births between 1980 and 2015"*, *Scientific Reports*, DOI: `10.1038/s41598-022-23782-w`), empleando una red neuronal **MLP** con ponderación de clases (`class_weight='balanced'`) comparada frente a una MLP base sin pesos, Regresión Logística y HistGradientBoosting sobre la misma partición temporal estricta por mes de nacimiento.
 
 ## Estructura principal
 
 - `src/schema.py`: esquema canónico compartido entre datos, entrenamiento e inferencia.
 - `src/data/prepare_datasets.py`: armonización en streaming de SINASC (Brasil 2024) y CDC/NCHS (EE. UU. 2024).
-- `src/training/train_and_eval.py`: preprocesamiento ajustado en entrenamiento, comparación de Regresión Logística, HistGradientBoosting y MLP Keras, selección en validación y evaluación final.
-- `src/inference.py`: inferencia compartida con validación estricta de esquema.
+- `src/data/ecuador_eval.py`: adaptador y reevaluación exploratoria sobre INEC Ecuador (ENV 2024).
+- `src/training/train_and_eval.py`: preprocesamiento ajustado en entrenamiento, comparación de modelos, selección de MLP en validación y exportación dual (`.keras` + `.npz` equivalente).
+- `src/inference.py`: inferencia compartida con validación estricta de CSV (diferenciando celdas vacías de texto inválido con fila y columna).
 - `app.py`: aplicación web Streamlit (evaluación individual, lote CSV en memoria y resultados reales).
 - `notebooks/entrenamiento_parto_prematuro.ipynb`: notebook reproducible ejecutado.
-- `artifacts/`: modelo seleccionado, preprocesador, métricas (`resultados.json`) y gráficas.
+- `artifacts/`: modelo Deep Learning seleccionado (`mlp_prematuro.keras` y `mlp_weights.npz`), preprocesador, métricas (`resultados.json` y archivo histórico `resultados_v1_hgb.json`) y gráficas.
 - `evidence/`: manifiesto de fuentes, matriz de compatibilidad y resumen agregado sin microdatos.
 
 ## Instalación y ejecución local (Windows)
 
-Para ejecutar solo la aplicación web (entorno ligero):
+Para ejecutar solo la aplicación web (entorno ligero sin TensorFlow en producción):
 
 ```powershell
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Para reproducir preparación de datos y entrenamiento completo:
+Para reproducir preparación de datos y entrenamiento completo (requiere TensorFlow):
 
 ```powershell
 pip install -r requirements-train.txt
 python -m src.data.prepare_datasets
 python -m src.training.train_and_eval
+python -m src.data.ecuador_eval
 ```
 
 ## Despliegue en Render
@@ -40,4 +46,4 @@ Se incluye `render.yaml` configurado para servicio web Python (`plan: free`) con
 streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
 ```
 
-El modelo seleccionado (`hist_gradient_boosting`, 178 KB) y su preprocesador (3.6 KB) no cargan TensorFlow en el proceso web, manteniendo un pico de RAM de ~60.6 MB al cargar artefactos. No publicar ni subir microdatos de `data/raw/` o `data/processed/` a repositorios públicos.
+El modelo Deep Learning seleccionado (`mlp_wong_128_64_32_cw`, v2.0.0-dl) se exporta tanto en formato `.keras` como en pesos ligeros `.npz` verificados numéricamente (`diff < 1e-6`), permitiendo inferencia exacta en Render Free sin cargar TensorFlow en el servidor web. No subir microdatos de `data/raw/` o `data/processed/` a repositorios públicos.

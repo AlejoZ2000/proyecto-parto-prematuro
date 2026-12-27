@@ -3,41 +3,30 @@
 Fecha inicial: 27 de diciembre de 2026.
 Última actualización: 27 de diciembre de 2026.
 
-- [x] Propuesta y revisión científica incorporadas al paquete.
-- [x] Fuentes oficiales identificadas y términos de acceso del INEC localizados.
-- [x] Bases internacionales abiertas y diccionarios descargados y comprobados (SINASC Brasil 2024: `2,389,325` filas; CDC EE. UU. 2024: `3,638,436` filas).
-- [x] Base INEC Ecuador 2024 descargada (`217,986` filas, `211,138` válidas) y evaluada como prueba externa independiente.
-- [x] Variables homologadas y horizonte definido (`evidence/manifiesto_fuentes.csv`, `evidence/matriz_variables.csv`).
-- [x] Particiones temporales estrictas reservadas (`mes 1-8` train, `mes 9-10` val, `mes 11-12` test) sobre muestra balanceada de `500,000` registros (`250,000` por país).
-- [x] Modelos entrenados (`LogisticRegression`, `HistGradientBoostingClassifier`, `MLP Keras`), notebook ejecutado (`notebooks/entrenamiento_parto_prematuro.ipynb`) y artefactos exportados (`artifacts/`).
-- [x] Aplicación implementada (`app.py`, `src/inference.py`) y verificada funcionalmente.
-- [x] Preparación de publicación completada (`requirements.txt`, `requirements-train.txt`, `render.yaml`, `.gitignore`, `README.md`). Pendiente autorización del usuario para crear repositorio remoto o desplegar.
+- [x] Propuesta y revisión científica incorporadas al paquete; seleccionado **Wong et al. (2022)** (`doi:10.1038/s41598-022-23782-w`) como referencia tabular para MLP con `class_weight`.
+- [x] Fuentes oficiales identificadas y descargadas: SINASC Brasil 2024 (`2,389,325` filas), CDC EE. UU. 2024 (`3,638,436` filas) e INEC Ecuador ENV 2024 (`217,986` filas, Banco de Datos Abiertos CC BY 4.0).
+- [x] Variables homologadas y horizonte definido (`evidence/manifiesto_fuentes.csv`, `evidence/matriz_variables.csv`), corrigiendo `hij_viv - p_emb` en INEC para partos múltiples.
+- [x] Particiones temporales estrictas por mes de nacimiento (`mes 1-8` train, `mes 9-10` val, `mes 11-12` test) sobre muestra balanceada de `500,000` registros (`250,000` por país).
+- [x] Modelo Deep Learning `mlp_wong_128_64_32_cw` (`v2.0.0-dl`) entrenado, seleccionado en validación, exportado en `.keras` y `.npz` equivalente (`diff = 8.94e-08`), conservando `artifacts/results/resultados_v1_hgb.json` para trazabilidad.
+- [x] Notebook actualizado ejecutado (`notebooks/entrenamiento_parto_prematuro.ipynb`) con salidas reales y código sin comentarios.
+- [x] Aplicación actualizada (`app.py`, `src/inference.py`) con validación estricta de CSV (celdas vacías vs texto inválido, límite 10 MB / 50,000 filas) y gráficas Base64 inline.
 
-## Resultados reales (ejecución `20261227T054427Z`)
+## Resultados reales v2.0.0-dl (ejecución `20261227T073505Z`, `mlp_wong_128_64_32_cw`, umbral `0.53`)
 
-- **Modelo seleccionado en validación (PR-AUC):** `hist_gradient_boosting` (`PR-AUC val = 0.2644`, `ROC-AUC val = 0.6395`, `umbral = 0.14`, frente a `mlp_keras` `PR-AUC val = 0.2591` y `logistic_regression` `PR-AUC val = 0.2524`).
-- **Métricas con umbral congelado (`0.14`):**
-  - Entrenamiento (`n=337,027`): Accuracy `0.8345`, Recall `0.2719`, Especificidad `0.9089`, Precision `0.2832`, F1 `0.2774`, ROC-AUC `0.6396`, PR-AUC `0.2778`, Brier `0.0947`.
-  - Validación (`n=83,303`): Accuracy `0.8428`, Recall `0.2756`, Especificidad `0.9106`, Precision `0.2693`, F1 `0.2724`, ROC-AUC `0.6395`, PR-AUC `0.2644`, Brier `0.0875`.
-  - Prueba interna (`n=79,670`): Accuracy `0.8393`, Recall `0.2711`, Especificidad `0.9090`, Precision `0.2675`, F1 `0.2693`, ROC-AUC `0.6340`, PR-AUC `0.2650`, Brier `0.0892`.
-  - Prueba Brasil (`n=38,456`): Accuracy `0.8187`, Recall `0.2525`, ROC-AUC `0.5995`, PR-AUC `0.2361`.
-  - Prueba EE. UU. (`n=41,214`): Accuracy `0.8584`, Recall `0.2896`, ROC-AUC `0.6618`, PR-AUC `0.2942`.
-  - Prueba externa Ecuador INEC ENV 2024 (`n=211,138`, prevalencia `7.83%`): Accuracy `0.8466`, Recall `0.2491`, Especificidad `0.8973`, Precision `0.1709`, F1 `0.2027`, ROC-AUC `0.5981`, PR-AUC `0.1929`, Brier `0.0686`, Matriz `[[174625, 19979], [12415, 4119]]`.
-- **Brecha frente a la meta de accuracy > 0.85:** Con umbral estándar `0.50`, los modelos superan `0.899` de accuracy en validación por el desbalance (~10.7% positivos), pero con recall mínimo; al ajustar el umbral en validación (`0.14`) para equilibrar F1 y recall, el accuracy queda en `0.8428` (val), `0.8393` (test) y `0.8466` (Ecuador externa). La limitación principal es el uso exclusivo de 8 variables basales y antecedentes obstétricos previos armonizables con INEC, sin biomarcadores clínicos ni datos longitudinales.
+- **Comparación en validación (meses 9–10):**
+  - `logistic_regression_ref`: ROC-AUC `0.6281`, PR-AUC `0.2524`, F1 `0.2613`.
+  - `hist_gradient_boosting_ref`: ROC-AUC `0.6395`, PR-AUC `0.2644`, F1 `0.2724`.
+  - `mlp_base_64_32`: ROC-AUC `0.6414`, PR-AUC `0.2647`, F1 `0.2730`.
+  - `mlp_wong_128_64_32_cw` (seleccionada): ROC-AUC `0.6416`, PR-AUC `0.2655`, F1 `0.2724`.
+- **Desempeño con umbral congelado (`0.53`):**
+  - Entrenamiento (`n=337,027`): Accuracy `0.8237`, Recall `0.2863`, Especificidad `0.8948`, Precision `0.2647`, F1 `0.2751`, ROC-AUC `0.6377`, PR-AUC `0.2730`, Brier `0.2152`.
+  - Validación (`n=83,303`): Accuracy `0.8335`, Recall `0.2918`, Especificidad `0.8983`, Precision `0.2554`, F1 `0.2724`, ROC-AUC `0.6416`, PR-AUC `0.2655`, Brier `0.2135`.
+  - Prueba interna (`n=79,670`): Accuracy `0.8296`, Recall `0.2870`, Especificidad `0.8961`, Precision `0.2531`, F1 `0.2690`, ROC-AUC `0.6360`, PR-AUC `0.2658`, Brier `0.2146`, Matriz `[[63595, 7370], [6207, 2498]]`.
+  - Prueba Brasil (`n=38,456`): Accuracy `0.8084`, Recall `0.2698`, ROC-AUC `0.6008`, PR-AUC `0.2364`.
+  - Prueba EE. UU. (`n=41,214`): Accuracy `0.8494`, Recall `0.3041`, ROC-AUC `0.6641`, PR-AUC `0.2958`.
+  - Reevaluación exploratoria Ecuador INEC ENV 2024 (`n=211,138`, prevalencia `7.83%`): Accuracy `0.8478`, Recall `0.2469`, Especificidad `0.8989`, Precision `0.1718`, F1 `0.2026`, ROC-AUC `0.6024`, PR-AUC `0.1953`, Brier `0.2188`, Matriz `[[174921, 19683], [12452, 4082]]`. *(Nota: se marca como reevaluación exploratoria por haberse consultado `ENV_2024.csv` en la v1).*
 
-## Mejora visual de la aplicación
+## Despliegue
 
-- Se reorganizó `app.py` con una cabecera, estilos adaptables, instrucciones para las evaluaciones y explicaciones de métricas y matrices, sin cambiar el modelo ni los cálculos.
-- Verificación con Streamlit AppTest: carga inicial, ejemplo sintético y predicción individual sin excepciones. La plantilla sintética produjo dos predicciones mediante el flujo compartido de validación e inferencia. La limpieza de un directorio temporal del entorno mostró un aviso de permisos al finalizar.
-- Pendiente: comprobación visual en navegador y actualización del servicio de Render por el usuario.
-
-## Legibilidad de resultados
-
-- `app.py` muestra la clasificación completa en un bloque propio, permite consultar métricas por modelo y conjunto, presenta matrices y gráficas con más espacio y ofrece detalle por fila del CSV.
-- AppTest verificó la carga, el ejemplo sintético y la predicción individual sin excepciones; la inferencia de lote produjo dos filas. El entorno notificó un problema de permisos al limpiar un directorio temporal al finalizar.
-- La comprobación visual en navegador quedó pendiente: el servidor local rechazó la conexión. También queda pendiente comprobar la vista móvil y la carga de CSV desde el navegador.
-
-## Despliegue realizado
-
-- **Repositorio GitHub:** `https://github.com/AlejoZ2000/proyecto-parto-prematuro` (rama `main`).
-- **Servicio Render:** `https://parto-prematuro-prototipo.onrender.com` (plan Free; suspensión tras inactividad de 15 min, sistema de archivos efímero, ~60.6 MB de RAM al cargar artefactos).
+- **Repositorio GitHub:** `https://github.com/AlejoZ2000/proyecto-parto-prematuro` (v1 publicada; cambios v2 listos en local pendientes de autorización del usuario para push/redeploy).
+- **Servicio Render:** `https://parto-prematuro-prototipo.onrender.com` (plan Free).

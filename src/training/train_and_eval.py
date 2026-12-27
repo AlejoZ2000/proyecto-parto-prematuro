@@ -1,4 +1,4 @@
-"""Entrenamiento reproducible, selección en validación y evaluación final."""
+"""Entrenamiento reproducible con selección de modelo Deep Learning MLP, baselines comparativos y exportación dual (.keras + .npz)."""
 
 import json
 import os
@@ -16,6 +16,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.utils.class_weight import compute_class_weight
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -43,7 +44,7 @@ from src.schema import (  # noqa: E402
 )
 
 RANDOM_SEED = 42
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "2.0.0-dl"
 
 
 def set_seeds(seed=RANDOM_SEED):
@@ -96,7 +97,7 @@ def compute_metrics(y_true, y_prob, threshold):
 def select_threshold_val(y_val, y_prob_val):
     best_thr = 0.5
     best_f1 = -1.0
-    for thr in np.linspace(0.10, 0.70, 61):
+    for thr in np.linspace(0.10, 0.85, 76):
         y_pred = (y_prob_val >= thr).astype(int)
         score = f1_score(y_val, y_pred, zero_division=0)
         if score > best_f1:
@@ -105,7 +106,7 @@ def select_threshold_val(y_val, y_prob_val):
     return best_thr, float(best_f1)
 
 
-def build_mlp(input_dim):
+def build_mlp_base(input_dim):
     model = tf.keras.Sequential(
         [
             tf.keras.layers.Input(shape=(input_dim,)),
@@ -129,16 +130,92 @@ def build_mlp(input_dim):
     return model
 
 
-def save_plots(history_dict, y_test, prob_test, out_dir):
+def build_mlp_wong(input_dim):
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(input_dim,)),
+            tf.keras.layers.Dense(128, activation="relu"),
+            tf.keras.layers.BatchNormalization(),
+            tf.keras.layers.Dropout(0.30),
+            tf.keras.layers.Dense(64, activation="relu"),
+            tf.keras.layers.BatchNormalization(),
+            tf.keras.layers.Dropout(0.25),
+            tf.keras.layers.Dense(32, activation="relu"),
+            tf.keras.layers.Dropout(0.15),
+            tf.keras.layers.Dense(1, activation="sigmoid"),
+        ]
+    )
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=8e-4),
+        loss="binary_crossentropy",
+        metrics=[
+            "accuracy",
+            tf.keras.metrics.AUC(name="roc_auc"),
+            tf.keras.metrics.AUC(curve="PR", name="pr_auc"),
+        ],
+    )
+    return model
+
+
+def export_mlp_weights_npz(keras_model, npz_path):
+    """Exporta capas Dense y BatchNormalization en orden para inferencia NumPy exacta sin TensorFlow."""
+    meta = []
+    arrays = {}
+    idx = 0
+    for layer in keras_model.layers:
+        if isinstance(layer, tf.keras.layers.Dense):
+            w, b = layer.get_weights()
+            act = layer.activation.__name__
+            arrays[f"l{idx}_w"] = w.astype(np.float32)
+            arrays[f"l{idx}_b"] = b.astype(np.float32)
+            meta.append({"type": "dense", "idx": idx, "activation": act})
+            idx += 1
+        elif isinstance(layer, tf.keras.layers.BatchNormalization):
+            gamma, beta, mean, var = layer.get_weights()
+            arrays[f"l{idx}_gamma"] = gamma.astype(np.float32)
+            arrays[f"l{idx}_beta"] = beta.astype(np.float32)
+            arrays[f"l{idx}_mean"] = mean.astype(np.float32)
+            arrays[f"l{idx}_var"] = var.astype(np.float32)
+            meta.append({"type": "bn", "idx": idx, "epsilon": float(layer.epsilon)})
+            idx += 1
+    arrays["meta_json"] = np.array(json.dumps(meta))
+    np.savez(npz_path, **arrays)
+
+
+def predict_mlp_npz(X, npz_path):
+    data = np.load(npz_path, allow_pickle=False)
+    meta = json.loads(str(data["meta_json"]))
+    h = X.astype(np.float32)
+    for layer_info in meta:
+        idx = layer_info["idx"]
+        if layer_info["type"] == "dense":
+            w = data[f"l{idx}_w"]
+            b = data[f"l{idx}_b"]
+            h = h @ w + b
+            act = layer_info["activation"]
+            if act == "relu":
+                h = np.maximum(0.0, h)
+            elif act == "sigmoid":
+                h = 1.0 / (1.0 + np.exp(-np.clip(h, -40.0, 40.0)))
+        elif layer_info["type"] == "bn":
+            gamma = data[f"l{idx}_gamma"]
+            beta = data[f"l{idx}_beta"]
+            mean = data[f"l{idx}_mean"]
+            var = data[f"l{idx}_var"]
+            eps = layer_info["epsilon"]
+            h = gamma * (h - mean) / np.sqrt(var + eps) + beta
+    return h.ravel()
+
+
+def save_plots(history_dict, y_test, prob_test, model_label, out_dir):
     os.makedirs(out_dir, exist_ok=True)
 
-    # 1. Curvas de entrenamiento MLP (pérdida y accuracy)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     epochs = range(1, len(history_dict["loss"]) + 1)
 
     axes[0].plot(epochs, history_dict["loss"], marker="o", label="Entrenamiento")
     axes[0].plot(epochs, history_dict["val_loss"], marker="s", label="Validación")
-    axes[0].set_title("Pérdida (Binary Crossentropy) - MLP")
+    axes[0].set_title(f"Pérdida (Binary Crossentropy) - {model_label}")
     axes[0].set_xlabel("Época")
     axes[0].set_ylabel("Pérdida")
     axes[0].legend()
@@ -146,7 +223,7 @@ def save_plots(history_dict, y_test, prob_test, out_dir):
 
     axes[1].plot(epochs, history_dict["accuracy"], marker="o", label="Entrenamiento")
     axes[1].plot(epochs, history_dict["val_accuracy"], marker="s", label="Validación")
-    axes[1].set_title("Accuracy - MLP")
+    axes[1].set_title(f"Accuracy - {model_label}")
     axes[1].set_xlabel("Época")
     axes[1].set_ylabel("Accuracy")
     axes[1].legend()
@@ -157,13 +234,12 @@ def save_plots(history_dict, y_test, prob_test, out_dir):
     fig.savefig(curvas_path, dpi=140)
     plt.close(fig)
 
-    # 2. Curvas ROC y PR en prueba final
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     fpr, tpr, _ = roc_curve(y_test, prob_test)
     roc_auc = roc_auc_score(y_test, prob_test)
     axes[0].plot(fpr, tpr, label=f"ROC-AUC = {roc_auc:.4f}")
     axes[0].plot([0, 1], [0, 1], "k--", alpha=0.5)
-    axes[0].set_title("Curva ROC (Prueba final)")
+    axes[0].set_title(f"Curva ROC (Prueba interna) - {model_label}")
     axes[0].set_xlabel("Tasa de Falsos Positivos")
     axes[0].set_ylabel("Sensibilidad (Recall)")
     axes[0].legend()
@@ -173,7 +249,7 @@ def save_plots(history_dict, y_test, prob_test, out_dir):
     pr_auc = average_precision_score(y_test, prob_test)
     axes[1].plot(rec, prec, label=f"PR-AUC = {pr_auc:.4f}")
     axes[1].axhline(y=float(np.mean(y_test)), color="k", linestyle="--", alpha=0.5, label="Prevalencia base")
-    axes[1].set_title("Curva Precision-Recall (Prueba final)")
+    axes[1].set_title(f"Curva Precision-Recall (Prueba interna) - {model_label}")
     axes[1].set_xlabel("Recall")
     axes[1].set_ylabel("Precision")
     axes[1].legend()
@@ -209,15 +285,14 @@ def run_training(data_path="data/processed/natalidad_armonizada.csv.gz"):
     prep_path = "artifacts/model/preprocessor.joblib"
     joblib.dump(preprocessor, prep_path)
 
-    # 1. Regresión Logística (baseline lineal)
-    print("Entrenando Regresión Logística...")
+    # Baselines comparativos
+    print("Entrenando Regresión Logística (referencia lineal)...")
     lr = LogisticRegression(max_iter=500, random_state=RANDOM_SEED)
     lr.fit(X_train, y_train)
     lr_val_prob = lr.predict_proba(X_val)[:, 1]
     lr_thr, lr_f1 = select_threshold_val(y_val, lr_val_prob)
 
-    # 2. HistGradientBoosting (baseline árboles)
-    print("Entrenando HistGradientBoostingClassifier...")
+    print("Entrenando HistGradientBoostingClassifier (referencia árboles)...")
     hgb = HistGradientBoostingClassifier(
         max_iter=150, max_depth=6, learning_rate=0.08, random_state=RANDOM_SEED
     )
@@ -225,114 +300,139 @@ def run_training(data_path="data/processed/natalidad_armonizada.csv.gz"):
     hgb_val_prob = hgb.predict_proba(X_val)[:, 1]
     hgb_thr, hgb_f1 = select_threshold_val(y_val, hgb_val_prob)
 
-    # 3. Red Neuronal MLP (Keras)
-    print("Entrenando MLP (TensorFlow/Keras)...")
-    mlp = build_mlp(X_train.shape[1])
-    early_stop = tf.keras.callbacks.EarlyStopping(
-        monitor="val_loss", patience=4, restore_best_weights=True
+    # Deep Learning 1: MLP Base (sin pesos de clase)
+    print("Entrenando MLP Base (64-32)...")
+    mlp_base = build_mlp_base(X_train.shape[1])
+    es_base = tf.keras.callbacks.EarlyStopping(
+        monitor="val_pr_auc", mode="max", patience=4, restore_best_weights=True
     )
-    history = mlp.fit(
+    hist_base = mlp_base.fit(
         X_train,
         y_train,
         validation_data=(X_val, y_val),
         epochs=20,
         batch_size=1024,
-        callbacks=[early_stop],
+        callbacks=[es_base],
         verbose=2,
     )
-    mlp_val_prob = mlp.predict(X_val, batch_size=2048, verbose=0).ravel()
-    mlp_thr, mlp_f1 = select_threshold_val(y_val, mlp_val_prob)
+    base_val_prob = mlp_base.predict(X_val, batch_size=2048, verbose=0).ravel()
+    base_thr, base_f1 = select_threshold_val(y_val, base_val_prob)
 
-    mlp_path = "artifacts/model/mlp_prematuro.keras"
-    mlp.save(mlp_path)
-    joblib.dump(hgb, "artifacts/model/hgb_baseline.joblib")
-    joblib.dump(lr, "artifacts/model/lr_baseline.joblib")
+    # Deep Learning 2: MLP Wong-inspired (128-64-32 con class_weight)
+    classes = np.array([0, 1])
+    cw_vals = compute_class_weight(class_weight="balanced", classes=classes, y=y_train)
+    cw_dict = {0: float(cw_vals[0]), 1: float(cw_vals[1])}
+    print("Entrenando MLP Deep Learning (128-64-32, class_weight):", cw_dict)
+    mlp_wong = build_mlp_wong(X_train.shape[1])
+    es_wong = tf.keras.callbacks.EarlyStopping(
+        monitor="val_pr_auc", mode="max", patience=4, restore_best_weights=True
+    )
+    hist_wong = mlp_wong.fit(
+        X_train,
+        y_train,
+        validation_data=(X_val, y_val),
+        epochs=20,
+        batch_size=1024,
+        class_weight=cw_dict,
+        callbacks=[es_wong],
+        verbose=2,
+    )
+    wong_val_prob = mlp_wong.predict(X_val, batch_size=2048, verbose=0).ravel()
+    wong_thr, wong_f1 = select_threshold_val(y_val, wong_val_prob)
 
     comparacion_val = {
-        "logistic_regression": {
+        "logistic_regression_ref": {
             "roc_auc": float(roc_auc_score(y_val, lr_val_prob)),
             "pr_auc": float(average_precision_score(y_val, lr_val_prob)),
             "f1_opt_val": lr_f1,
             "umbral_val": lr_thr,
             "accuracy_05": float(accuracy_score(y_val, (lr_val_prob >= 0.5).astype(int))),
         },
-        "hist_gradient_boosting": {
+        "hist_gradient_boosting_ref": {
             "roc_auc": float(roc_auc_score(y_val, hgb_val_prob)),
             "pr_auc": float(average_precision_score(y_val, hgb_val_prob)),
             "f1_opt_val": hgb_f1,
             "umbral_val": hgb_thr,
             "accuracy_05": float(accuracy_score(y_val, (hgb_val_prob >= 0.5).astype(int))),
         },
-        "mlp_keras": {
-            "roc_auc": float(roc_auc_score(y_val, mlp_val_prob)),
-            "pr_auc": float(average_precision_score(y_val, mlp_val_prob)),
-            "f1_opt_val": mlp_f1,
-            "umbral_val": mlp_thr,
-            "accuracy_05": float(accuracy_score(y_val, (mlp_val_prob >= 0.5).astype(int))),
+        "mlp_base_64_32": {
+            "roc_auc": float(roc_auc_score(y_val, base_val_prob)),
+            "pr_auc": float(average_precision_score(y_val, base_val_prob)),
+            "f1_opt_val": base_f1,
+            "umbral_val": base_thr,
+            "accuracy_05": float(accuracy_score(y_val, (base_val_prob >= 0.5).astype(int))),
+        },
+        "mlp_wong_128_64_32_cw": {
+            "roc_auc": float(roc_auc_score(y_val, wong_val_prob)),
+            "pr_auc": float(average_precision_score(y_val, wong_val_prob)),
+            "f1_opt_val": wong_f1,
+            "umbral_val": wong_thr,
+            "accuracy_05": float(accuracy_score(y_val, (wong_val_prob >= 0.5).astype(int))),
         },
     }
     print("Comparación en validación:", json.dumps(comparacion_val, indent=2))
 
-    # Selección basada en PR-AUC en validación (priorizando MLP si empata dentro de 0.002)
-    best_name = max(comparacion_val, key=lambda k: comparacion_val[k]["pr_auc"])
-    if comparacion_val["mlp_keras"]["pr_auc"] >= comparacion_val[best_name]["pr_auc"] - 0.002:
-        selected_name = "mlp_keras"
+    # Seleccionar la mejor arquitectura Deep Learning en validación por PR-AUC
+    dl_candidates = ["mlp_base_64_32", "mlp_wong_128_64_32_cw"]
+    selected_name = max(dl_candidates, key=lambda k: comparacion_val[k]["pr_auc"])
+    if selected_name == "mlp_wong_128_64_32_cw":
+        selected_model = mlp_wong
+        selected_history = hist_wong
+        selected_thr = wong_thr
+        prob_val = wong_val_prob
     else:
-        selected_name = best_name
+        selected_model = mlp_base
+        selected_history = hist_base
+        selected_thr = base_thr
+        prob_val = base_val_prob
 
-    if selected_name == "mlp_keras":
-        selected_thr = mlp_thr
-        prob_train = mlp.predict(X_train, batch_size=2048, verbose=0).ravel()
-        prob_val = mlp_val_prob
-        prob_test = mlp.predict(X_test, batch_size=2048, verbose=0).ravel()
-        artifact_path = mlp_path
-    elif selected_name == "hist_gradient_boosting":
-        selected_thr = hgb_thr
-        prob_train = hgb.predict_proba(X_train)[:, 1]
-        prob_val = hgb_val_prob
-        prob_test = hgb.predict_proba(X_test)[:, 1]
-        artifact_path = "artifacts/model/hgb_baseline.joblib"
-    else:
-        selected_thr = lr_thr
-        prob_train = lr.predict_proba(X_train)[:, 1]
-        prob_val = lr_val_prob
-        prob_test = lr.predict_proba(X_test)[:, 1]
-        artifact_path = "artifacts/model/lr_baseline.joblib"
+    mlp_path = "artifacts/model/mlp_prematuro.keras"
+    npz_path = "artifacts/model/mlp_weights.npz"
+    selected_model.save(mlp_path)
+    export_mlp_weights_npz(selected_model, npz_path)
+    joblib.dump(hgb, "artifacts/model/hgb_baseline.joblib")
+    joblib.dump(lr, "artifacts/model/lr_baseline.joblib")
 
-    # Verificación de serialización (muestra controlada de 100 filas)
-    sample_X_raw = X_test_raw.iloc[:100]
-    prep_loaded = joblib.load(prep_path)
-    X_sample_loaded = prep_loaded.transform(sample_X_raw).astype(np.float32)
-    if selected_name == "mlp_keras":
-        model_loaded = tf.keras.models.load_model(mlp_path)
-        prob_loaded = model_loaded.predict(X_sample_loaded, verbose=0).ravel()
-    else:
-        model_loaded = joblib.load(artifact_path)
-        prob_loaded = model_loaded.predict_proba(X_sample_loaded)[:, 1]
-    assert np.allclose(prob_test[:100], prob_loaded, atol=1e-5), "Error de equivalencia tras serializar"
-    print("Verificación de serialización OK (atol=1e-5).")
+    prob_train = selected_model.predict(X_train, batch_size=2048, verbose=0).ravel()
+    prob_test = selected_model.predict(X_test, batch_size=2048, verbose=0).ravel()
 
-    # Evaluación por país en test
+    # Verificar equivalencia de serialización (.keras y .npz)
+    sample_X = X_test[:200]
+    keras_loaded = tf.keras.models.load_model(mlp_path)
+    prob_keras = keras_loaded.predict(sample_X, verbose=0).ravel()
+    prob_npz = predict_mlp_npz(sample_X, npz_path)
+    max_diff_keras = float(np.max(np.abs(prob_test[:200] - prob_keras)))
+    max_diff_npz = float(np.max(np.abs(prob_test[:200] - prob_npz)))
+    assert max_diff_keras < 1e-5, f"Diferencia .keras: {max_diff_keras}"
+    assert max_diff_npz < 1e-5, f"Diferencia .npz: {max_diff_npz}"
+    print(f"Serialización verificada: diff .keras={max_diff_keras:.2e}, diff .npz={max_diff_npz:.2e}")
+
     mask_br = (df_test["pais"] == "BR").values
     mask_us = (df_test["pais"] == "US").values
 
-    history_clean = {k: [float(v) for v in vals] for k, vals in history.history.items()}
-    curvas_path, eval_path = save_plots(history_clean, y_test, prob_test, "artifacts/results")
+    history_clean = {k: [float(v) for v in vals] for k, vals in selected_history.history.items()}
+    curvas_path, eval_path = save_plots(
+        history_clean, y_test, prob_test, selected_name, "artifacts/results"
+    )
 
     resultados = {
         "run_id": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
         "fecha": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "modelo_seleccionado": selected_name,
+        "modelo_tipo": "Deep Learning (MLP Keras)",
+        "referencia_cientifica": "Wong et al. (2022), Sci Rep, doi:10.1038/s41598-022-23782-w (adaptacion inspirada tabular)",
         "modelo_version": MODEL_VERSION,
-        "artefacto_modelo": artifact_path,
+        "artefacto_modelo": mlp_path,
+        "artefacto_pesos_ligeros": npz_path,
         "artefacto_preprocesador": prep_path,
         "fuentes": ["SINASC Brasil 2024", "CDC/NCHS EE. UU. 2024"],
         "prueba_ecuador_externa": None,
         "clase_positiva": {"valor": POSITIVE_LABEL, "nombre": POSITIVE_NAME},
         "clase_negativa": {"valor": 0, "nombre": NEGATIVE_NAME},
         "matriz_orientacion": "Filas=Real [0: A termino, 1: Prematuro], Columnas=Predicho [0: A termino, 1: Prematuro]; [[TN, FP], [FN, TP]]",
+        "criterio_umbral": "Maximo F1 en conjunto de validacion",
         "umbral_validacion": selected_thr,
-        "particion": "temporal_estricta (mes 1-8 train, 9-10 val, 11-12 test)",
+        "particion": "temporal_estricta por mes de nacimiento (mes 1-8 train, 9-10 val, 11-12 test)",
         "comparacion_validacion": comparacion_val,
         "metricas": {
             "train": compute_metrics(y_train, prob_train, selected_thr),
@@ -348,6 +448,7 @@ def run_training(data_path="data/processed/natalidad_armonizada.csv.gz"):
             "curvas_roc_pr_test": eval_path.replace("\\", "/"),
         },
         "serializacion_verificada": True,
+        "equivalencia_npz_max_diff": max_diff_npz,
     }
 
     with open("artifacts/results/resultados.json", "w", encoding="utf-8") as f:

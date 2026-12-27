@@ -15,7 +15,14 @@ from sklearn.metrics import (
     average_precision_score,
 )
 
-from src.inference import load_artifacts, load_results_contract, predict_batch, validate_and_prepare_df
+from src.inference import (
+    MAX_CSV_BYTES,
+    MAX_CSV_ROWS,
+    load_artifacts,
+    load_results_contract,
+    predict_batch,
+    validate_and_prepare_df,
+)
 from src.schema import (
     ESTADO_CIVIL_LABELS,
     FEATURE_COLUMNS,
@@ -285,11 +292,18 @@ def main():
 
         uploaded = st.file_uploader("Seleccionar archivo CSV", type=["csv"])
         if uploaded is not None:
-            try:
-                df_in = pd.read_csv(uploaded)
-            except Exception as exc:
-                st.error(f"No se pudo leer el CSV: {exc}")
+            if getattr(uploaded, "size", 0) > MAX_CSV_BYTES:
+                st.error(
+                    f"El archivo ({uploaded.size / (1024*1024):.2f} MB) supera el límite permitido de "
+                    f"{MAX_CSV_BYTES / (1024*1024):.0f} MB."
+                )
                 df_in = None
+            else:
+                try:
+                    df_in = pd.read_csv(uploaded, dtype=str, keep_default_na=False)
+                except Exception as exc:
+                    st.error(f"No se pudo leer el CSV: {exc}")
+                    df_in = None
 
             if df_in is not None:
                 if len(df_in) > MAX_CSV_ROWS:
@@ -352,7 +366,8 @@ def main():
         st.markdown("#### Datos de la ejecución")
         st.markdown(
             f"- **Ejecución:** `{contract['run_id']}` ({contract['fecha']})\n"
-            f"- **Modelo seleccionado:** `{contract['modelo_seleccionado']}` (v{contract['modelo_version']})\n"
+            f"- **Modelo seleccionado:** `{contract['modelo_seleccionado']}` ({contract.get('modelo_tipo', 'Deep Learning')}, v{contract['modelo_version']})\n"
+            f"- **Referencia científica:** {contract.get('referencia_cientifica', 'N/A')}\n"
             f"- **Fuentes:** {', '.join(contract['fuentes'])}\n"
             f"- **Partición:** {contract['particion']}\n"
             f"- **Umbral elegido en validación:** `{contract['umbral_validacion']}`"
@@ -385,7 +400,7 @@ def main():
             "test": "Prueba interna (mes 11-12)",
             "test_BR": "Prueba Brasil (mes 11-12)",
             "test_US": "Prueba EE. UU. (mes 11-12)",
-            "ecuador_externa": "Prueba externa Ecuador (INEC ENV 2024)",
+            "ecuador_externa": "Reevaluación exploratoria Ecuador (INEC ENV 2024)",
         }
         for key, label in labels_map.items():
             m = contract["metricas"].get(key)
@@ -427,7 +442,7 @@ def main():
             if contract["metricas"].get("ecuador_externa"):
                 render_confusion_matrix(
                     contract["metricas"]["ecuador_externa"]["matriz_confusion"],
-                    title="Prueba externa Ecuador (INEC ENV 2024)",
+                    title="Reevaluación exploratoria Ecuador (INEC ENV 2024)",
                 )
             else:
                 render_confusion_matrix(
@@ -436,12 +451,15 @@ def main():
                 )
 
         st.markdown("#### Gráficas de entrenamiento y evaluación")
+        st.caption(
+            f"Corresponden al modelo `{contract['modelo_seleccionado']}` (v{contract['modelo_version']}, ejecución `{contract['run_id']}`)."
+        )
         curvas_p = contract["graficas"].get("curvas_entrenamiento")
         eval_p = contract["graficas"].get("curvas_roc_pr_test")
         with st.container(border=True):
-            render_png_inline(curvas_p, "Curvas de pérdida y accuracy (MLP)")
+            render_png_inline(curvas_p, f"Curvas de pérdida y accuracy ({contract['modelo_seleccionado']})")
         with st.container(border=True):
-            render_png_inline(eval_p, "Curvas ROC y Precision-Recall (Prueba final)")
+            render_png_inline(eval_p, f"Curvas ROC y Precision-Recall en prueba interna ({contract['modelo_seleccionado']})")
 
 
 if __name__ == "__main__":

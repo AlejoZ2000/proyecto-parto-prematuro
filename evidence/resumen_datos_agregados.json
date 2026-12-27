@@ -51,7 +51,12 @@
     }
   },
   "inec_ecuador_2024": {
-    "estado": "bloqueado_acceso_usuario",
-    "nota": "Requiere login y aceptacion de terminos en ANDA INEC"
+    "estado": "descargado_y_evaluado_exploratorio",
+    "total_bruto": 217986,
+    "excluidos_sin_sem_gest": 6848,
+    "validos": 211138,
+    "prematuros": 16534,
+    "prevalencia": 0.07830897327814036,
+    "nota": "Descargado del Banco de Datos Abiertos del INEC (CC BY 4.0); usado unicamente en evaluacion externa/exploratoria"
   }
 }
