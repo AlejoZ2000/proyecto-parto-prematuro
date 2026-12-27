@@ -167,7 +167,7 @@ def main():
             .stButton button, .stDownloadButton button, .stFormSubmitButton button { width: 100%; }
         }
         </style>
-        <div class="hero"><div class="eyebrow">Proyecto académico · Deep Learning 2</div>
+        <div class="hero">
         <h1>Parto prematuro: exploración y predicción</h1>
         <p>Prototipo académico retrospectivo para analizar factores maternos y obstétricos asociados al parto prematuro (&lt;37 semanas).</p></div>
         <div class="scope-banner"><strong>Alcance académico:</strong> No es una herramienta clínica ni proporciona diagnósticos.
