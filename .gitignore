@@ -10,6 +10,7 @@ data/processed/
 *.json
 !artifacts/results/*.json
 !evidence/*.json
+!artifacts/cdc_multiyear/resultados_cdc_multiyear.json
 *.parquet
 *.sav
 *.dta

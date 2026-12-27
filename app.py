@@ -15,6 +15,18 @@ from sklearn.metrics import (
     average_precision_score,
 )
 
+from src.cdc_clinical import (
+    CDC_CURVES_PATH,
+    CDC_NUMERIC_CONSTRAINTS,
+    CIG0_LABELS,
+    ILP_R11_LABELS,
+    YN_UNK_LABELS,
+    build_cdc_synthetic_template,
+    load_cdc_artifacts,
+    load_cdc_contract,
+    predict_cdc_batch,
+    validate_cdc_df,
+)
 from src.inference import (
     MAX_CSV_BYTES,
     MAX_CSV_ROWS,
@@ -45,6 +57,11 @@ st.set_page_config(
 @st.cache_resource
 def get_model_bundle():
     return load_artifacts()
+
+
+@st.cache_resource
+def get_cdc_bundle():
+    return load_cdc_artifacts()
 
 
 def format_metric(val):
@@ -156,8 +173,13 @@ def main():
             st.warning("Resultados no disponibles. Ejecute el entrenamiento antes de iniciar la aplicación.")
         return
 
-    tab_ind, tab_csv, tab_res = st.tabs(
-        ["Evaluación individual", "Evaluación por lote (CSV)", "Resultados del modelo"]
+    tab_ind, tab_csv, tab_res, tab_cdc = st.tabs(
+        [
+            "Evaluación individual",
+            "Evaluación por lote (CSV)",
+            "Resultados del modelo",
+            "Demostración clínica internacional (CDC)",
+        ]
     )
 
     with tab_ind:
@@ -466,6 +488,195 @@ def main():
             render_png_inline(curvas_p, f"Curvas de pérdida y accuracy ({contract['modelo_seleccionado']})")
         with st.container(border=True):
             render_png_inline(eval_p, f"Curvas ROC y Precision-Recall en prueba interna ({contract['modelo_seleccionado']})")
+
+    with tab_cdc:
+        st.subheader("Demostración clínica internacional (CDC EE. UU., 16 variables)")
+        st.warning(
+            "Ejemplo sintético para demostración. Modelo entrenado y evaluado con datos de EE. UU. (CDC 2022–2023); "
+            "no validado con datos clínicos reales de Ecuador. No es diagnóstico."
+        )
+        st.write(
+            "Este apartado ilustra cómo se introducirían antecedentes clínicos previos al embarazo "
+            "(si Ecuador llegara a recopilar variables equivalentes en una fuente clínica autorizada)."
+        )
+
+        try:
+            cdc_bundle = get_cdc_bundle()
+            cdc_contract = cdc_bundle["contract"]
+        except Exception as exc:
+            st.error(f"Artefactos CDC-B no disponibles: {exc}")
+            cdc_bundle = None
+            cdc_contract = load_cdc_contract()
+
+        if cdc_bundle is not None:
+            st.caption(
+                f"Modelo experimental: `{cdc_bundle['version']}` | "
+                f"Umbral seleccionado en validación CDC 2023 m5–8: `{cdc_bundle['threshold']:.2f}`"
+            )
+
+            if "cdc_demo_case" not in st.session_state:
+                st.session_state.cdc_demo_case = "A"
+
+            bcol1, bcol2 = st.columns(2)
+            with bcol1:
+                if st.button("Cargar caso sintético A (sin antecedentes clínicos)"):
+                    st.session_state.cdc_demo_case = "A"
+            with bcol2:
+                if st.button("Cargar caso sintético B (con antecedentes clínicos)"):
+                    st.session_state.cdc_demo_case = "B"
+
+            is_b = st.session_state.cdc_demo_case == "B"
+            with st.form("form_cdc_clinical"):
+                st.markdown("**1. Variables comunes basales (equivalentes al esquema base)**")
+                c1, c2 = st.columns(2)
+                with c1:
+                    cdc_edad = st.number_input("Edad materna (años)", min_value=10, max_value=56, value=36 if is_b else 27, step=1, key="cdc_edad")
+                    cdc_emb = st.number_input("Embarazos previos", min_value=0, max_value=20, value=3 if is_b else 1, step=1, key="cdc_emb")
+                    cdc_par = st.number_input("Partos previos", min_value=0, max_value=20, value=2 if is_b else 1, step=1, key="cdc_par")
+                    cdc_viv = st.number_input("Hijos vivos previos", min_value=0, max_value=20, value=2 if is_b else 1, step=1, key="cdc_viv")
+                with c2:
+                    cdc_perd = st.number_input("Pérdidas previas (fallecidos o terminaciones)", min_value=0, max_value=20, value=1 if is_b else 0, step=1, key="cdc_perd")
+                    cdc_est = st.selectbox("Estado civil", options=list(ESTADO_CIVIL_LABELS.keys()), index=1 if is_b else 0, format_func=lambda k: f"{k}: {ESTADO_CIVIL_LABELS[k]}", key="cdc_est")
+                    cdc_niv = st.selectbox("Nivel educativo", options=list(NIVEL_EDUCACION_LABELS.keys()), index=1 if is_b else 3, format_func=lambda k: f"{k}: {NIVEL_EDUCACION_LABELS[k]}", key="cdc_niv")
+                    cdc_plu = st.selectbox("Pluralidad del embarazo actual", options=[1, 2, 3], index=1 if is_b else 0, format_func=lambda k: f"{k}: {PLURALIDAD_LABELS[k]}", key="cdc_plu")
+
+                st.markdown("**2. Antecedentes clínicos previos al embarazo (exclusivos CDC)**")
+                c3, c4 = st.columns(2)
+                with c3:
+                    cdc_ppterm = st.selectbox("Parto prematuro previo (RF_PPTERM)", options=list(YN_UNK_LABELS.keys()), index=1 if is_b else 0, format_func=lambda k: f"{k}: {YN_UNK_LABELS[k]}", key="cdc_ppterm")
+                    cdc_pdiab = st.selectbox("Diabetes pregestacional (RF_PDIAB)", options=list(YN_UNK_LABELS.keys()), index=1 if is_b else 0, format_func=lambda k: f"{k}: {YN_UNK_LABELS[k]}", key="cdc_pdiab")
+                    cdc_phype = st.selectbox("Hipertensión crónica previa (RF_PHYPE)", options=list(YN_UNK_LABELS.keys()), index=1 if is_b else 0, format_func=lambda k: f"{k}: {YN_UNK_LABELS[k]}", key="cdc_phype")
+                    cdc_inftr = st.selectbox("Tratamiento de infertilidad previo (RF_INFTR)", options=list(YN_UNK_LABELS.keys()), index=0, format_func=lambda k: f"{k}: {YN_UNK_LABELS[k]}", key="cdc_inftr")
+                with c4:
+                    cdc_cesarn = st.number_input("Cesáreas previas (RF_CESARN)", min_value=0, max_value=20, value=1 if is_b else 0, step=1, key="cdc_cesarn")
+                    cdc_bmi = st.number_input("IMC pregestacional (kg/m²)", min_value=12.0, max_value=70.0, value=33.0 if is_b else 23.5, step=0.5, key="cdc_bmi")
+                    cig_opts = [None] + list(CIG0_LABELS.keys())
+                    cdc_cig0 = st.selectbox("Tabaquismo antes del embarazo (CIG0_R)", options=cig_opts, index=3 if is_b else 1, format_func=lambda k: "Desconocido / No informado" if k is None else CIG0_LABELS[k], key="cdc_cig0")
+                    ilp_opts = [None] + list(ILP_R11_LABELS.keys())
+                    cdc_ilp = st.selectbox("Intervalo desde último embarazo (ILP_R11)", options=ilp_opts, index=2 if is_b else 4, format_func=lambda k: "No aplica (primer embarazo) / Desconocido" if k is None else ILP_R11_LABELS[k], key="cdc_ilp")
+
+                submitted_cdc = st.form_submit_button("Calcular puntuación experimental (CDC-B)", type="primary")
+
+            if submitted_cdc:
+                row_cdc = pd.DataFrame(
+                    [
+                        {
+                            "edad_madre": float(cdc_edad),
+                            "embarazos_previos": float(cdc_emb),
+                            "partos_previos": float(cdc_par),
+                            "hijos_vivos_previos": float(cdc_viv),
+                            "perdidas_previas": float(cdc_perd),
+                            "rf_cesarn": float(cdc_cesarn),
+                            "bmi": float(cdc_bmi),
+                            "cig0_r": float(cdc_cig0) if cdc_cig0 is not None else float("nan"),
+                            "ilp_r11": float(cdc_ilp) if cdc_ilp is not None else float("nan"),
+                            "estado_civil": int(cdc_est),
+                            "nivel_educacion": int(cdc_niv),
+                            "pluralidad": int(cdc_plu),
+                            "rf_ppterm": int(cdc_ppterm),
+                            "rf_pdiab": int(cdc_pdiab),
+                            "rf_phype": int(cdc_phype),
+                            "rf_inftr": int(cdc_inftr),
+                        }
+                    ]
+                )
+                out_cdc, probs_cdc = predict_cdc_batch(row_cdc, cdc_bundle)
+                p_val = float(probs_cdc[0])
+                pred_val = int(out_cdc["prediccion_binaria"].iloc[0])
+                st.metric("Puntuación experimental del modelo (CDC-B)", f"{p_val:.2%}")
+                if pred_val == 1:
+                    st.warning(f"Clasificación experimental: Riesgo elevado (>= umbral {cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo, no diagnóstico.")
+                else:
+                    st.success(f"Clasificación experimental: Riesgo bajo (< umbral {cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo, no diagnóstico.")
+
+            st.divider()
+            st.markdown("#### Evaluación por lote con plantilla sintética (CDC-B)")
+            st.caption("Procesamiento estrictamente en memoria (máximo 10 MB y 50,000 filas). Use solo datos sintéticos o autorizados.")
+            tpl_cdc = build_cdc_synthetic_template()
+            st.download_button(
+                "Descargar plantilla CSV sintética (16 variables CDC-B)",
+                data=tpl_cdc.to_csv(index=False).encode("utf-8"),
+                file_name="plantilla_sintetica_cdc_16cols.csv",
+                mime="text/csv",
+            )
+            up_cdc = st.file_uploader("Subir CSV sintético para demostración CDC-B", type=["csv"], key="up_cdc_csv")
+            if up_cdc is not None:
+                if up_cdc.size > MAX_CSV_BYTES:
+                    st.error(f"El archivo supera el límite de {MAX_CSV_BYTES // (1024 * 1024)} MB.")
+                else:
+                    try:
+                        raw_cdc = pd.read_csv(io.BytesIO(up_cdc.getvalue()), dtype=str, keep_default_na=False)
+                        df_cdc_val, errs_cdc = validate_cdc_df(raw_cdc)
+                        if errs_cdc:
+                            st.error("Se encontraron errores de validación en el CSV:")
+                            for e in errs_cdc:
+                                st.write(f"- {e}")
+                        else:
+                            res_cdc_df, _ = predict_cdc_batch(df_cdc_val, cdc_bundle)
+                            st.success(f"Procesadas {len(res_cdc_df):,} filas en memoria.")
+                            st.dataframe(res_cdc_df, use_container_width=True)
+                            st.download_button(
+                                "Descargar resultados CDC-B (CSV)",
+                                data=res_cdc_df.to_csv(index=False).encode("utf-8"),
+                                file_name="resultados_demostracion_cdc_b.csv",
+                                mime="text/csv",
+                            )
+                    except Exception as exc:
+                        st.error(f"No se pudo leer el archivo CSV: {exc}")
+
+        if cdc_contract is not None:
+            st.divider()
+            st.markdown("#### Resultados reales en cohorte EE. UU. (CDC 2022 → 2023 no visto)")
+            st.caption(
+                f"Entrenamiento: CDC 2022 (n={cdc_contract['conteos']['cdc_2022_train']:,}) | "
+                f"Validación: CDC 2023 m5–8 (n={cdc_contract['conteos']['cdc_2023_val_m5_8']:,}) | "
+                f"Prueba no vista: CDC 2023 m9–12 (n={cdc_contract['conteos']['cdc_2023_test_intacto_m9_12']:,}). "
+                "La sensibilidad (recall) indica qué proporción de los partos prematuros reales detectó el modelo. "
+                "Estas cifras corresponden exclusivamente a EE. UU. y no representan validación en Ecuador."
+            )
+            cdc_rows = []
+            for sch_key, sch_label in [("CDC_A_8cols", "CDC-A (8 comunes)"), ("CDC_B_16cols", "CDC-B (16 clínicas)")]:
+                for split_key, split_label in [
+                    ("mlp_train_2022", "Train 2022"),
+                    ("mlp_val_2023_m5_8", "Val 2023 m5–8"),
+                    ("mlp_test_2023_m9_12", "Prueba no vista 2023 m9–12"),
+                    ("mlp_exploratoria_2024", "Exploratoria 2024"),
+                ]:
+                    m = cdc_contract[sch_key][split_key]
+                    cdc_rows.append(
+                        {
+                            "Esquema": sch_label,
+                            "Conjunto (EE. UU.)": split_label,
+                            "N": m["n"],
+                            "Prevalencia": round(m["prevalencia"], 4),
+                            "Acc. trivial": round(m["accuracy_trivial_mayoritaria"], 4),
+                            "Umbral": m["umbral"],
+                            "Accuracy": round(m["accuracy"], 4),
+                            "Recall": round(m["recall"], 4),
+                            "Precisión": round(m["precision"], 4),
+                            "F1": round(m["f1"], 4),
+                            "ROC-AUC": round(m["roc_auc"], 4),
+                            "PR-AUC": round(m["pr_auc"], 4),
+                            "Brier": round(m["brier_score"], 4),
+                            "ECE": round(m["ece_10_bins"], 4),
+                        }
+                    )
+            st.dataframe(pd.DataFrame(cdc_rows), use_container_width=True)
+
+            mc1, mc2 = st.columns(2)
+            with mc1:
+                render_confusion_matrix(
+                    cdc_contract["CDC_A_8cols"]["mlp_test_2023_m9_12"]["matriz_confusion"],
+                    title="CDC-A (8 cols) — Prueba no vista EE. UU. 2023 m9–12",
+                )
+            with mc2:
+                render_confusion_matrix(
+                    cdc_contract["CDC_B_16cols"]["mlp_test_2023_m9_12"]["matriz_confusion"],
+                    title="CDC-B (16 cols) — Prueba no vista EE. UU. 2023 m9–12",
+                )
+
+            with st.container(border=True):
+                render_png_inline(CDC_CURVES_PATH, "Curvas de entrenamiento/validación CDC 2022→2023 (CDC-A vs CDC-B)")
 
 
 if __name__ == "__main__":

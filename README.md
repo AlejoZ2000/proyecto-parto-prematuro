@@ -15,7 +15,8 @@ Basado en una adaptación inspirada para datos tabulares de **Wong et al. (2022)
 - `src/data/ecuador_eval.py`: adaptador y reevaluación exploratoria sobre INEC Ecuador (ENV 2024).
 - `src/training/train_and_eval.py`: preprocesamiento ajustado en entrenamiento, comparación de modelos, selección de MLP en validación y exportación dual (`.keras` + `.npz` equivalente).
 - `src/inference.py`: inferencia compartida con validación estricta de CSV (diferenciando celdas vacías de texto inválido con fila y columna).
-- `app.py`: aplicación web Streamlit (evaluación individual, lote CSV en memoria y resultados reales).
+- `src/cdc_clinical.py`: contrato e inferencia ligera (`.npz`) para la demostración académica del modelo clínico internacional `CDC-B` (16 variables, casos sintéticos).
+- `app.py`: aplicación web Streamlit (evaluación individual, lote CSV en memoria, resultados reales de `v3.0.0-dl` y apartado separado de demostración clínica internacional CDC).
 - `notebooks/entrenamiento_parto_prematuro.ipynb`: notebook reproducible ejecutado.
 - `artifacts/`: modelo Deep Learning seleccionado (`mlp_prematuro.keras` y `mlp_weights.npz`), preprocesador, métricas (`resultados.json` y archivo histórico `resultados_v1_hgb.json`) y gráficas.
 - `evidence/`: manifiesto de fuentes, matriz de compatibilidad y resumen agregado sin microdatos.
