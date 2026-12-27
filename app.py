@@ -1,5 +1,6 @@
 """Aplicación web Streamlit para evaluación experimental de riesgo de parto prematuro."""
 
+import base64
 import io
 import os
 import pandas as pd
@@ -57,6 +58,23 @@ def render_confusion_matrix(cm, title="Matriz de confusión"):
     )
     st.caption(f"{title} — Clase positiva: Prematuro (<37 semanas)")
     st.table(df_cm)
+
+
+def render_png_inline(path, caption):
+    if not path or not os.path.exists(path):
+        st.info(f"{caption}: archivo no disponible.")
+        return
+    with open(path, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode("ascii")
+    st.markdown(
+        f"""
+        <figure style="margin:0;">
+            <img src="data:image/png;base64,{b64}" alt="{caption}" style="width:100%; height:auto; border-radius:6px;" />
+            <figcaption style="font-size:0.85rem; color:#666; margin-top:4px;">{caption}</figcaption>
+        </figure>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def build_synthetic_template():
@@ -421,15 +439,9 @@ def main():
         curvas_p = contract["graficas"].get("curvas_entrenamiento")
         eval_p = contract["graficas"].get("curvas_roc_pr_test")
         with st.container(border=True):
-            if curvas_p and os.path.exists(curvas_p):
-                st.image(curvas_p, caption="Curvas de pérdida y accuracy (MLP)")
-            else:
-                st.info("Curvas de entrenamiento no disponibles.")
+            render_png_inline(curvas_p, "Curvas de pérdida y accuracy (MLP)")
         with st.container(border=True):
-            if eval_p and os.path.exists(eval_p):
-                st.image(eval_p, caption="Curvas ROC y Precision-Recall (Prueba final)")
-            else:
-                st.info("Curvas ROC/PR no disponibles.")
+            render_png_inline(eval_p, "Curvas ROC y Precision-Recall (Prueba final)")
 
 
 if __name__ == "__main__":

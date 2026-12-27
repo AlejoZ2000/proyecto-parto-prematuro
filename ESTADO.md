@@ -37,6 +37,7 @@ Fecha inicial: 27 de diciembre de 2026.
 - AppTest verificó la carga, el ejemplo sintético y la predicción individual sin excepciones; la inferencia de lote produjo dos filas. El entorno notificó un problema de permisos al limpiar un directorio temporal al finalizar.
 - La comprobación visual en navegador quedó pendiente: el servidor local rechazó la conexión. También queda pendiente comprobar la vista móvil y la carga de CSV desde el navegador.
 
-## Siguiente acción
+## Despliegue realizado
 
-- Repositorio público actualizado en GitHub (`AlejoZ2000/proyecto-parto-prematuro`), listo para que el usuario lo enlace en Render usando `render.yaml`.
+- **Repositorio GitHub:** `https://github.com/AlejoZ2000/proyecto-parto-prematuro` (rama `main`).
+- **Servicio Render:** `https://parto-prematuro-prototipo.onrender.com` (plan Free; suspensión tras inactividad de 15 min, sistema de archivos efímero, ~60.6 MB de RAM al cargar artefactos).
