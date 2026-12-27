@@ -132,36 +132,47 @@ def build_synthetic_template():
 def main():
     st.markdown("""
         <style>
-        .stApp { background: #f5f8fa; color: #183448; }
-        .block-container { max-width: 1200px; padding-top: 2rem; padding-bottom: 4rem; }
-        .hero { background: linear-gradient(120deg, #123d50, #216a70); border-radius: 20px;
-                padding: 2rem 2.3rem; color: white; margin-bottom: 1rem; }
-        .hero h1 { color: white; font-size: clamp(1.8rem, 4vw, 2.7rem); margin: .35rem 0; padding: 0; }
-        .hero p { color: #e0f1ef; margin: .5rem 0 0; max-width: 780px; font-size: 1.05rem; }
-        .eyebrow { color: #a8dfd5; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-        .stTabs [data-baseweb="tab-list"] { gap: .5rem; border-bottom: 1px solid #d4e2e6; }
-        .stTabs [data-baseweb="tab"] { padding: .8rem 1rem; font-weight: 600; white-space: normal; }
-        .stTabs [aria-selected="true"] { color: #12675f; }
-        div[data-testid="stMetric"] { background: white; border: 1px solid #dce9e9; border-radius: 14px; padding: 1rem; height: auto; }
+        .stApp { background: #f4f7f9; color: #163245; }
+        .block-container { max-width: 1180px; padding-top: 1.8rem; padding-bottom: 3.5rem; }
+        .hero { background: linear-gradient(125deg, #103a4d, #1f6b70); border-radius: 18px;
+                padding: 1.9rem 2.2rem; color: white; margin-bottom: 1rem;
+                box-shadow: 0 8px 24px rgba(16, 58, 77, 0.12); }
+        .hero h1 { color: white; font-size: clamp(1.7rem, 3.8vw, 2.55rem); margin: .35rem 0; padding: 0; font-weight: 700; }
+        .hero p { color: #e2f2f0; margin: .45rem 0 0; max-width: 780px; font-size: 1.02rem; line-height: 1.5; }
+        .eyebrow { color: #a7e3d8; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+        .scope-banner { background: #e8f3f3; border-left: 4px solid #1b6f6a; border-radius: 10px;
+                        padding: .85rem 1.1rem; margin-bottom: 1.1rem; color: #173c4a; font-size: .94rem; line-height: 1.45; }
+        .stTabs [data-baseweb="tab-list"] { gap: .45rem; border-bottom: 2px solid #d2e2e6; flex-wrap: wrap; }
+        .stTabs [data-baseweb="tab"] { padding: .7rem 1.05rem; font-weight: 600; white-space: normal;
+                                       height: auto; min-height: 2.85rem; border-radius: 10px 10px 0 0;
+                                       color: #3a5a68; background: transparent; }
+        .stTabs [aria-selected="true"] { color: #0e5852 !important; background: #e3f1ef !important;
+                                         border-bottom: 3px solid #146d68 !important; }
+        div[data-testid="stMetric"] { background: white; border: 1px solid #d8e7e7; border-radius: 14px;
+                                      padding: .95rem 1rem; height: auto; box-shadow: 0 2px 8px rgba(18, 61, 80, 0.04); }
         div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] > div,
         div[data-testid="stMetricLabel"] p { white-space: normal !important; overflow-wrap: anywhere; overflow: visible !important; text-overflow: clip !important; }
-        div[data-testid="stMetricValue"] { font-size: clamp(1.35rem, 2.4vw, 2rem); line-height: 1.25; }
+        div[data-testid="stMetricValue"] { font-size: clamp(1.3rem, 2.3vw, 1.9rem); line-height: 1.25; color: #103a4d; }
         div[data-testid="stMarkdownContainer"] code { white-space: normal; overflow-wrap: anywhere; }
-        .stTabs [data-baseweb="tab"] { height: auto; min-height: 3rem; }
-        div[data-testid="stFormSubmitButton"] button { background: #146d68; color: white; border: 0; font-weight: 600; }
+        div[data-testid="stFormSubmitButton"] button { background: #146d68; color: white; border: 0; font-weight: 600; padding: .55rem 1.2rem; }
         div[data-testid="stFormSubmitButton"] button:hover { background: #0d5551; color: white; }
-        .result-label { font-size: .9rem; color: #476472; margin-bottom: .4rem; }
-        .result-text { color: #143f49; font-size: 1.2rem; line-height: 1.45; font-weight: 650; overflow-wrap: anywhere; }
-        div[data-testid="stForm"] { background: white; border: 1px solid #dce9e9; border-radius: 16px; padding: 1.3rem; }
-        .stButton button[kind="primary"], .stFormSubmitButton button { border-radius: 9px; }
-        @media (max-width: 640px) { .block-container { padding-top: 1rem; } .hero { padding: 1.4rem; } }
+        div[data-testid="stForm"] { background: white; border: 1px solid #d8e7e7; border-radius: 16px;
+                                    padding: 1.35rem; box-shadow: 0 2px 10px rgba(18, 61, 80, 0.04); }
+        div[data-testid="stTable"] { overflow-x: auto; }
+        .stButton button, .stDownloadButton button, .stFormSubmitButton button { border-radius: 9px; }
+        @media (max-width: 640px) {
+            .block-container { padding-top: .9rem; padding-left: .8rem; padding-right: .8rem; }
+            .hero { padding: 1.3rem; border-radius: 14px; }
+            .stTabs [data-baseweb="tab"] { padding: .55rem .75rem; font-size: .9rem; }
+            .stButton button, .stDownloadButton button, .stFormSubmitButton button { width: 100%; }
+        }
         </style>
-        <div class="hero"><div class="eyebrow">Proyecto académico · análisis de datos</div>
+        <div class="hero"><div class="eyebrow">Proyecto académico · Deep Learning 2</div>
         <h1>Parto prematuro: exploración y predicción</h1>
-        <p>Una herramienta para demostrar cómo un modelo analiza información materna y obstétrica, y para consultar sus resultados.</p></div>
+        <p>Prototipo académico retrospectivo para analizar factores maternos y obstétricos asociados al parto prematuro (&lt;37 semanas).</p></div>
+        <div class="scope-banner"><strong>Alcance académico:</strong> No es una herramienta clínica ni proporciona diagnósticos.
+        El modelo principal (<strong>v3.0.0-dl</strong>, 8 variables) cuenta con evaluación exploratoria en Ecuador; la pestaña <strong>CDC-B</strong> (16 variables) corresponde a una demostración internacional con datos de EE. UU. y ejemplos sintéticos.</div>
         """, unsafe_allow_html=True)
-    st.warning("Prototipo experimental para fines académicos. No es una herramienta clínica ni proporciona diagnósticos.")
-    st.caption("Estudio retrospectivo con registros de nacidos vivos de Brasil y EE. UU. (2024). La evaluación externa utiliza datos de Ecuador cuando está disponible.")
 
     try:
         bundle = get_model_bundle()
@@ -451,7 +462,13 @@ def main():
         if metric_rows:
             selected_set = st.selectbox("Conjunto para consultar", [row["Conjunto"] for row in metric_rows])
             selected_row = next(row for row in metric_rows if row["Conjunto"] == selected_set)
-            st.table(pd.DataFrame({"Métrica": list(selected_row.keys())[1:], "Valor": [format_metric(value) for value in list(selected_row.values())[1:]]}).set_index("Métrica"))
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric("Accuracy", format_metric(selected_row["Accuracy"]))
+            k2.metric("Sensibilidad (Recall)", format_metric(selected_row["Recall"]))
+            k3.metric("Precisión", format_metric(selected_row["Precision"]))
+            k4.metric("ROC-AUC", format_metric(selected_row["ROC-AUC"]))
+            with st.expander("Ver detalle completo de métricas del conjunto"):
+                st.table(pd.DataFrame({"Métrica": list(selected_row.keys())[1:], "Valor": [format_metric(value) for value in list(selected_row.values())[1:]]}).set_index("Métrica"))
 
         if contract["metricas"].get("ecuador_externa") is None:
             st.warning(
@@ -591,11 +608,14 @@ def main():
                 out_cdc, probs_cdc = predict_cdc_batch(row_cdc, cdc_bundle)
                 p_val = float(probs_cdc[0])
                 pred_val = int(out_cdc["prediccion_binaria"].iloc[0])
-                st.metric("Puntuación experimental del modelo (CDC-B)", f"{p_val:.2%}")
-                if pred_val == 1:
-                    st.warning(f"Por encima del umbral de clasificación ({cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
-                else:
-                    st.success(f"Por debajo del umbral de clasificación ({cdc_bundle['threshold']:.2f}). Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
+                with st.container(border=True):
+                    r1, r2 = st.columns(2)
+                    r1.metric("Puntuación experimental del modelo (CDC-B)", f"{p_val:.2%}")
+                    r2.metric("Umbral aplicado", f"{cdc_bundle['threshold']:.2f}")
+                    if pred_val == 1:
+                        st.warning("Por encima del umbral de clasificación. Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
+                    else:
+                        st.success("Por debajo del umbral de clasificación. Ejemplo sintético ilustrativo (modelo entrenado con datos de EE. UU.), no es diagnóstico ni validación en Ecuador.")
 
             st.divider()
             st.markdown("#### Evaluación por lote con plantilla sintética (CDC-B)")
@@ -644,6 +664,12 @@ def main():
                 "Los modelos CDC-A (8 variables, umbral 0.14) y CDC-B (16 variables, umbral 0.16) utilizaron umbrales distintos, por lo que sus diferencias no deben atribuirse únicamente al número de variables. "
                 "Estas cifras corresponden exclusivamente a EE. UU. y no representan validación en Ecuador."
             )
+            m_cdcb_test = cdc_contract["CDC_B_16cols"]["mlp_test_2023_m9_12"]
+            ck1, ck2, ck3, ck4 = st.columns(4)
+            ck1.metric("Accuracy (CDC-B prueba)", f"{m_cdcb_test['accuracy']:.4f}")
+            ck2.metric("Sensibilidad (CDC-B)", f"{m_cdcb_test['recall']:.4f}")
+            ck3.metric("Precisión (CDC-B)", f"{m_cdcb_test['precision']:.4f}")
+            ck4.metric("ROC-AUC (CDC-B)", f"{m_cdcb_test['roc_auc']:.4f}")
             cdc_rows = []
             for sch_key, sch_label in [("CDC_A_8cols", "CDC-A (8 comunes)"), ("CDC_B_16cols", "CDC-B (16 clínicas)")]:
                 for split_key, split_label in [

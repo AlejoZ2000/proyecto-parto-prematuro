@@ -3,6 +3,16 @@
 Fecha inicial: 27 de diciembre de 2026.
 Última actualización: 27 de diciembre de 2026.
 
+## Estado vigente (listo para entrega e informe)
+
+- **Modelo activo en aplicación, GitHub (`15f65cd`) y Render:** **`v3.0.0-dl`** (`mlp_128_64_32_sin_cw`, 8 variables comunes, umbral `0.15`, inferencia ligera `.npz` sin TensorFlow). Cuenta con evaluación exploratoria sobre INEC Ecuador 2024 (`n = 211,138`) y 2025 (`n = 203,918`).
+- **Demostración clínica internacional separada (`CDC-B`):** MLP de 16 variables entrenada con CDC EE. UU. 2022 y evaluada en CDC 2023 sept–dic (`Accuracy = 86.57 %`, `Recall = 35.46 %`, `ROC-AUC = 0.7053`, `PR-AUC = 0.3387`), integrada en la 4.ª pestaña de `app.py` con casos **100 % sintéticos** y sin validación clínica en Ecuador.
+- **Experimentos comparativos documentados aparte:** `A_ec_23_24_controlado` (`artifacts/ecuador_a_ec_23_24/`), `ENDI R2` (`artifacts/endi_r2_experimento/`) y `CDC Multi-Año` (`artifacts/cdc_multiyear/`).
+
+---
+
+## Historial de desarrollo y experimentos
+
 - [x] Propuesta y revisión científica incorporadas; estudio de referencia tabular **Wong et al. (2022)** (`doi:10.1038/s41598-022-23782-w`), verificando en su sección *Model development* (`PMC9646808`) que la MLP original no usó `class_weight`.
 - [x] Fuentes oficiales verificadas y descargadas: SINASC Brasil 2024 (`2,389,325` filas), CDC EE. UU. 2024 (`3,638,436` filas) e INEC Ecuador ENV 2024 (`217,986` filas, Banco de Datos Abiertos CC BY 4.0).
 - [x] Variables homologadas y horizonte definido (`evidence/manifiesto_fuentes.csv`, `evidence/matriz_variables.csv`), documentando salvedades de `hij_viv - p_emb` en INEC ante partos múltiples con mortinato (`14/966` primigestas dobles).
