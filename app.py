@@ -21,6 +21,7 @@ from src.inference import (
     load_artifacts,
     load_results_contract,
     predict_batch,
+    predict_batch_raw,
     validate_and_prepare_df,
 )
 from src.schema import (
@@ -314,7 +315,7 @@ def main():
                         for e in errs:
                             st.error(e)
                     else:
-                        preds_df = predict_batch(df_valid, bundle)
+                        preds_df, raw_probs_b = predict_batch_raw(df_valid, bundle)
                         st.success(f"Procesadas {len(preds_df):,} filas correctamente en memoria.")
                         st.caption("Vista previa de hasta 50 filas; el archivo descargado contiene todas las predicciones.")
                         st.dataframe(preds_df.head(50), width="stretch")
@@ -333,10 +334,10 @@ def main():
 
                         if y_true_batch is not None:
                             st.divider()
-                            st.subheader("Evaluación adicional del lote (etiqueta real provista en CSV)")
-                            st.caption("Esta evaluación es independiente de la prueba reservada del modelo.")
-                            y_prob_b = preds_df["probabilidad_prematuro"].values
-                            y_pred_b = preds_df["prediccion_binaria"].values
+                            st.subheader("Evaluación del lote (etiqueta real provista en CSV)")
+                            st.caption("Métricas calculadas con probabilidades sin redondear; evaluación adicional del lote, no es una prueba independiente.")
+                            y_prob_b = raw_probs_b
+                            y_pred_b = (raw_probs_b >= bundle["threshold"]).astype(int)
                             c1, c2, c3, c4 = st.columns(4)
                             c1.metric("Accuracy lote", f"{accuracy_score(y_true_batch, y_pred_b):.4f}")
                             c2.metric("Recall lote", f"{recall_score(y_true_batch, y_pred_b, zero_division=0):.4f}")
@@ -364,10 +365,13 @@ def main():
             - **Brier:** error de las probabilidades estimadas; valores menores indican mejor ajuste.
             """)
         st.markdown("#### Datos de la ejecución")
+        cal_info = contract.get("calibracion", {})
+        cal_text = cal_info.get("metodo", "No especificada")
         st.markdown(
             f"- **Ejecución:** `{contract['run_id']}` ({contract['fecha']})\n"
             f"- **Modelo seleccionado:** `{contract['modelo_seleccionado']}` ({contract.get('modelo_tipo', 'Deep Learning')}, v{contract['modelo_version']})\n"
             f"- **Referencia científica:** {contract.get('referencia_cientifica', 'N/A')}\n"
+            f"- **Calibración:** {cal_text} (validada en desarrollo; no garantiza calibración automática en otros países).\n"
             f"- **Fuentes:** {', '.join(contract['fuentes'])}\n"
             f"- **Partición:** {contract['particion']}\n"
             f"- **Umbral elegido en validación:** `{contract['umbral_validacion']}`"
@@ -418,6 +422,8 @@ def main():
                         "ROC-AUC": round(m["roc_auc"], 4),
                         "PR-AUC": round(m["pr_auc"], 4),
                         "Brier": round(m["brier_score"], 4),
+                        "Brier ref. (prevalencia)": round(m["brier_referencia_prevalencia"], 4) if "brier_referencia_prevalencia" in m else None,
+                        "ECE (10 bins)": round(m["ece_10_bins"], 4) if "ece_10_bins" in m else None,
                     }
                 )
         if metric_rows:

@@ -20,6 +20,14 @@ MAX_CSV_BYTES = 10 * 1024 * 1024
 MAX_CSV_ROWS = 50_000
 
 
+def _apply_platt_calibrator(probs, coef, intercept):
+    eps = 1e-6
+    p = np.clip(probs, eps, 1.0 - eps)
+    logits = np.log(p / (1.0 - p))
+    z = np.clip(coef * logits + intercept, -40.0, 40.0)
+    return (1.0 / (1.0 + np.exp(-z))).ravel()
+
+
 def _predict_mlp_npz(X, npz_path):
     data = np.load(npz_path, allow_pickle=False)
     meta = json.loads(str(data["meta_json"]))
@@ -42,7 +50,10 @@ def _predict_mlp_npz(X, npz_path):
             var = data[f"l{idx}_var"]
             eps = layer_info["epsilon"]
             h = gamma * (h - mean) / np.sqrt(var + eps) + beta
-    return h.ravel()
+    probs = h.ravel()
+    if "cal_coef" in data and "cal_intercept" in data:
+        probs = _apply_platt_calibrator(probs, float(data["cal_coef"][0]), float(data["cal_intercept"][0]))
+    return probs
 
 
 def load_results_contract(results_path="artifacts/results/resultados.json"):
@@ -187,24 +198,33 @@ def validate_and_prepare_df(df_raw):
     return df.reset_index(drop=True), y_true, []
 
 
-def predict_batch(df_valid, bundle):
+def predict_batch_raw(df_valid, bundle):
     X = bundle["preprocessor"].transform(df_valid[FEATURE_COLUMNS]).astype(np.float32)
     if bundle["backend"] == "mlp_npz":
         probs = _predict_mlp_npz(X, bundle["model"])
     elif bundle["backend"] == "keras":
         probs = bundle["model"].predict(X, batch_size=2048, verbose=0).ravel()
+        cal = bundle["contract"].get("calibracion", {})
+        if cal.get("coef") is not None and cal.get("intercept") is not None:
+            probs = _apply_platt_calibrator(probs, float(cal["coef"]), float(cal["intercept"]))
     else:
         probs = bundle["model"].predict_proba(X)[:, 1]
 
+    probs = probs.astype(float)
     thr = bundle["threshold"]
     preds = (probs >= thr).astype(int)
 
     out = df_valid.copy()
-    out["probabilidad_prematuro"] = np.round(probs.astype(float), 4)
+    out["probabilidad_prematuro"] = np.round(probs, 4)
     out["prediccion_binaria"] = preds
     out["etiqueta_experimental"] = np.where(
         preds == 1, "Riesgo elevado (>= umbral)", "Riesgo bajo (< umbral)"
     )
     out["umbral_aplicado"] = thr
     out["modelo_version"] = bundle["version"]
+    return out, probs
+
+
+def predict_batch(df_valid, bundle):
+    out, _ = predict_batch_raw(df_valid, bundle)
     return out

@@ -10,7 +10,7 @@ Fuentes oficiales -> validación y armonización por país -> particiones inmuta
 
 - data/: raw local excluido de Git, interim y processed también excluidos si contienen microdatos. Manifiesto registra fuente, URL, versión, fecha, checksum, condiciones, filtros y conteos agregados.
 - src/data: lectura, validación y adaptadores por fuente con mapeos documentados. No asumir nombres de campos.
-- src/training: partición, preprocesamiento, baseline, MLP, calibración si está justificada y evaluación.
+- src/training: partición temporal estricta (meses 1-8 train, mes 9 calibración, mes 10 selección/umbral, meses 11-12 test), ingeniería de características basales sin fuga (`ObstetricFeatureEngineer` en `src/schema.py`), baselines, MLP Deep Learning, evaluación de calibración (Brier, ECE, curva) y evaluación.
 - notebooks: preparación y entrenamiento ejecutables en Colab; ejecución secuencial de principio a fin; Markdown antes de cada bloque, código sin comentarios; guardar versiones ejecutadas y salidas verificables. No incrustar identificadores, datos individuales ni secretos.
 - artifacts/model: preprocesador y modelo Deep Learning versionados; usar entorno compatible y formatos soportados; cargar solo artefactos propios de confianza. Archivo .keras para MLP (`mlp_prematuro.keras`), exportación ligera de pesos exactos (`mlp_weights.npz`) para inferencia en Render Free sin cargar TensorFlow en el proceso web, y preprocesador con joblib. Comprobar serialización y predicciones idénticas entre entrenamiento, .keras y .npz.
 - artifacts/results: métricas agregadas, configuración de clases, umbral elegido en validación, resumen de partición, curvas y matriz de confusión por conjunto; gráficos opcionales si se regeneran desde los archivos.
