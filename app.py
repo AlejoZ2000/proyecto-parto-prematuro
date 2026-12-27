@@ -313,6 +313,7 @@ def main():
             "test": "Prueba interna (mes 11-12)",
             "test_BR": "Prueba Brasil (mes 11-12)",
             "test_US": "Prueba EE. UU. (mes 11-12)",
+            "ecuador_externa": "Prueba externa Ecuador (INEC ENV 2024)",
         }
         for key, label in labels_map.items():
             m = contract["metricas"].get(key)
@@ -347,10 +348,16 @@ def main():
                 title="Prueba interna (mes 11-12)",
             )
         with c_right:
-            render_confusion_matrix(
-                contract["metricas"]["val"]["matriz_confusion"],
-                title="Validación (mes 9-10)",
-            )
+            if contract["metricas"].get("ecuador_externa"):
+                render_confusion_matrix(
+                    contract["metricas"]["ecuador_externa"]["matriz_confusion"],
+                    title="Prueba externa Ecuador (INEC ENV 2024)",
+                )
+            else:
+                render_confusion_matrix(
+                    contract["metricas"]["val"]["matriz_confusion"],
+                    title="Validación (mes 9-10)",
+                )
 
         st.markdown("#### Gráficas de entrenamiento y evaluación")
         g_col1, g_col2 = st.columns(2)

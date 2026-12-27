@@ -9,7 +9,7 @@
     "SINASC Brasil 2024",
     "CDC/NCHS EE. UU. 2024"
   ],
-  "prueba_ecuador_externa": null,
+  "prueba_ecuador_externa": "INEC Ecuador ENV 2024 (Datos Abiertos)",
   "clase_positiva": {
     "valor": 1,
     "nombre": "Prematuro (<37 semanas)"
@@ -155,7 +155,30 @@
         ]
       ]
     },
-    "ecuador_externa": null
+    "ecuador_externa": {
+      "n": 211138,
+      "prevalencia": 0.07830897327814036,
+      "accuracy": 0.84657427843401,
+      "recall": 0.24912301923309543,
+      "especificidad": 0.8973351010256726,
+      "precision": 0.1709270478877915,
+      "f1": 0.2027466036621382,
+      "roc_auc": 0.5980936345746004,
+      "pr_auc": 0.19290458945034378,
+      "brier_score": 0.06864575123303458,
+      "matriz_confusion": [
+        [
+          174625,
+          19979
+        ],
+        [
+          12415,
+          4119
+        ]
+      ],
+      "total_bruto": 217986,
+      "excluidos_sin_sem_gest": 6848
+    }
   },
   "historia_mlp": {
     "accuracy": [
