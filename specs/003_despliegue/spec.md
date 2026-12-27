@@ -1,0 +1,5 @@
+# Spec 003: ejecución y despliegue
+
+Entregar instalación y arranque local Windows/Colab y configuración reproducible de Render. Antes de recomendar plan, medir tamaño de artefactos, pico de RAM de arranque y predicción y tiempos en entorno real. Respetar PORT y enlace 0.0.0.0. Las cargas son efímeras y no se guardan en disco persistente; no almacenar microdatos ni credenciales en Git. Servicio público es solo para datos sintéticos o expresamente autorizados y no constituye sistema clínico. Revisar condiciones del proveedor y verificar local antes de desplegar. Solicitar autorización antes de crear repositorio remoto, publicar o incurrir en costos.
+
+Aceptación: instrucciones reproducibles, comando de inicio correcto, sin secretos ni bases en Git, artefactos accesibles solo si su licencia permite redistribución, aplicación inicia y predice. Si falta RAM, documentar la causa y solución medida; no asumir viabilidad del plan gratuito. Verificar disponibilidad y precios vigentes al desplegar.

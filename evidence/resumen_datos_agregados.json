@@ -1,0 +1,57 @@
+{
+  "fuentes": {
+    "BR_SINASC_2024": {
+      "total_bruto": 2389325,
+      "excluidos_objetivo_o_fecha": 18122,
+      "validos": 2371203,
+      "prematuros": 293833,
+      "prevalencia": 0.1239172689980571
+    },
+    "US_CDC_2024": {
+      "total_bruto": 3638436,
+      "excluidos_objetivo_o_fecha": 4609,
+      "validos": 3633827,
+      "prematuros": 377948,
+      "prevalencia": 0.10400825355747535
+    }
+  },
+  "muestra_balanceada": {
+    "max_por_pais": 250000,
+    "total_filas": 500000,
+    "archivo": "data/processed/natalidad_armonizada.csv.gz",
+    "particion": "temporal_estricta (mes 1-8=train, 9-10=val, 11-12=test)",
+    "splits": {
+      "train": {
+        "filas": 337027,
+        "prematuros": 39381,
+        "prevalencia": 0.11684820503995229,
+        "por_pais": {
+          "BR": 171142,
+          "US": 165885
+        }
+      },
+      "val": {
+        "filas": 83303,
+        "prematuros": 8896,
+        "prevalencia": 0.10679087187736336,
+        "por_pais": {
+          "US": 42901,
+          "BR": 40402
+        }
+      },
+      "test": {
+        "filas": 79670,
+        "prematuros": 8705,
+        "prevalencia": 0.10926321074432033,
+        "por_pais": {
+          "US": 41214,
+          "BR": 38456
+        }
+      }
+    }
+  },
+  "inec_ecuador_2024": {
+    "estado": "bloqueado_acceso_usuario",
+    "nota": "Requiere login y aceptacion de terminos en ANDA INEC"
+  }
+}

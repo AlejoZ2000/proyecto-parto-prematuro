@@ -1,0 +1,372 @@
+"""Aplicación web Streamlit para evaluación experimental de riesgo de parto prematuro."""
+
+import io
+import os
+import pandas as pd
+import streamlit as st
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    average_precision_score,
+)
+
+from src.inference import load_artifacts, load_results_contract, predict_batch, validate_and_prepare_df
+from src.schema import (
+    ESTADO_CIVIL_LABELS,
+    FEATURE_COLUMNS,
+    FEATURE_CONSTRAINTS,
+    NIVEL_EDUCACION_LABELS,
+    PLURALIDAD_LABELS,
+    TARGET_COL,
+)
+
+MAX_CSV_ROWS = 50_000
+
+st.set_page_config(
+    page_title="Riesgo de Parto Prematuro - Prototipo Académico",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+
+@st.cache_resource
+def get_model_bundle():
+    return load_artifacts()
+
+
+def format_metric(val):
+    if val is None:
+        return "No disponible"
+    if isinstance(val, float):
+        return f"{val:.4f}"
+    return str(val)
+
+
+def render_confusion_matrix(cm, title="Matriz de confusión"):
+    if not cm or len(cm) != 2:
+        st.info("Matriz de confusión no disponible.")
+        return
+    df_cm = pd.DataFrame(
+        cm,
+        index=["Real: A término (>=37 sem)", "Real: Prematuro (<37 sem)"],
+        columns=["Predicho: A término", "Predicho: Prematuro"],
+    )
+    st.caption(f"{title} — Clase positiva: Prematuro (<37 semanas)")
+    st.dataframe(df_cm, use_container_width=True)
+
+
+def build_synthetic_template():
+    return pd.DataFrame(
+        [
+            {
+                "edad_madre": 26,
+                "embarazos_previos": 1,
+                "partos_previos": 1,
+                "hijos_vivos_previos": 1,
+                "perdidas_previas": 0,
+                "estado_civil": 1,
+                "nivel_educacion": 2,
+                "pluralidad": 1,
+            },
+            {
+                "edad_madre": 39,
+                "embarazos_previos": 3,
+                "partos_previos": 1,
+                "hijos_vivos_previos": 1,
+                "perdidas_previas": 2,
+                "estado_civil": 0,
+                "nivel_educacion": 1,
+                "pluralidad": 2,
+            },
+        ]
+    )
+
+
+def main():
+    st.title("Análisis experimental de riesgo de parto prematuro")
+    st.markdown(
+        """
+        Prototipo académico reproducible (Deep Learning 2) entrenado con registros públicos de nacidos vivos
+        (**SINASC Brasil 2024** y **CDC/NCHS EE. UU. 2024**).
+        **Limitación importante:** Estudio retrospectivo basado únicamente en factores basales maternos,
+        antecedentes obstétricos previos y pluralidad. No utiliza variables post-nacimiento ni sustituye
+        criterio médico; **no tiene uso clínico ni diagnóstico**.
+        """
+    )
+
+    try:
+        bundle = get_model_bundle()
+        contract = bundle["contract"]
+    except Exception as exc:
+        st.error(f"Resultados y artefactos del modelo no disponibles: {exc}")
+        contract = load_results_contract()
+        if contract is None:
+            st.warning("Resultados no disponibles. Ejecute el entrenamiento antes de iniciar la aplicación.")
+        return
+
+    tab_ind, tab_csv, tab_res = st.tabs(
+        ["Evaluación individual", "Evaluación por lote (CSV)", "Resultados del modelo"]
+    )
+
+    with tab_ind:
+        st.subheader("Formulario de entrada (esquema armonizado)")
+        st.caption(
+            f"Modelo activo: `{contract['modelo_seleccionado']}` (v{bundle['version']}) | "
+            f"Umbral de validación: `{bundle['threshold']:.3f}`"
+        )
+
+        if "demo_loaded" not in st.session_state:
+            st.session_state.demo_loaded = False
+
+        if st.button("Cargar ejemplo sintético de demostración"):
+            st.session_state.demo_loaded = True
+
+        with st.form("form_individual"):
+            col1, col2 = st.columns(2)
+            with col1:
+                edad_madre = st.number_input(
+                    "Edad materna (años)",
+                    min_value=FEATURE_CONSTRAINTS["edad_madre"]["min"],
+                    max_value=FEATURE_CONSTRAINTS["edad_madre"]["max"],
+                    value=38 if st.session_state.demo_loaded else FEATURE_CONSTRAINTS["edad_madre"]["default"],
+                    step=1,
+                )
+                embarazos_previos = st.number_input(
+                    "Embarazos previos (anteriores al actual)",
+                    min_value=FEATURE_CONSTRAINTS["embarazos_previos"]["min"],
+                    max_value=FEATURE_CONSTRAINTS["embarazos_previos"]["max"],
+                    value=3 if st.session_state.demo_loaded else 1,
+                    step=1,
+                )
+                partos_previos = st.number_input(
+                    "Partos previos (anteriores al actual)",
+                    min_value=FEATURE_CONSTRAINTS["partos_previos"]["min"],
+                    max_value=FEATURE_CONSTRAINTS["partos_previos"]["max"],
+                    value=1,
+                    step=1,
+                )
+                hijos_vivos_previos = st.number_input(
+                    "Hijos vivos previos",
+                    min_value=FEATURE_CONSTRAINTS["hijos_vivos_previos"]["min"],
+                    max_value=FEATURE_CONSTRAINTS["hijos_vivos_previos"]["max"],
+                    value=1,
+                    step=1,
+                )
+            with col2:
+                perdidas_previas = st.number_input(
+                    "Pérdidas previas (abortos / mortinatos / fallecidos)",
+                    min_value=FEATURE_CONSTRAINTS["perdidas_previas"]["min"],
+                    max_value=FEATURE_CONSTRAINTS["perdidas_previas"]["max"],
+                    value=2 if st.session_state.demo_loaded else 0,
+                    step=1,
+                )
+                estado_civil = st.selectbox(
+                    "Estado civil / conyugal",
+                    options=list(ESTADO_CIVIL_LABELS.keys()),
+                    format_func=lambda k: f"{k}: {ESTADO_CIVIL_LABELS[k]}",
+                )
+                nivel_educacion = st.selectbox(
+                    "Nivel educativo alcanzado",
+                    options=list(NIVEL_EDUCACION_LABELS.keys()),
+                    index=2,
+                    format_func=lambda k: f"{k}: {NIVEL_EDUCACION_LABELS[k]}",
+                )
+                pluralidad = st.selectbox(
+                    "Pluralidad del embarazo actual",
+                    options=list(PLURALIDAD_LABELS.keys()),
+                    index=1 if st.session_state.demo_loaded else 0,
+                    format_func=lambda k: f"{k}: {PLURALIDAD_LABELS[k]}",
+                )
+
+            submitted = st.form_submit_button("Calcular estimación experimental")
+
+        if submitted:
+            row_df = pd.DataFrame(
+                [
+                    {
+                        "edad_madre": edad_madre,
+                        "embarazos_previos": embarazos_previos,
+                        "partos_previos": partos_previos,
+                        "hijos_vivos_previos": hijos_vivos_previos,
+                        "perdidas_previas": perdidas_previas,
+                        "estado_civil": estado_civil,
+                        "nivel_educacion": nivel_educacion,
+                        "pluralidad": pluralidad,
+                    }
+                ]
+            )
+            df_val, _, errs = validate_and_prepare_df(row_df)
+            if errs:
+                for e in errs:
+                    st.error(e)
+            else:
+                res = predict_batch(df_val, bundle).iloc[0]
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Probabilidad estimada (<37 sem)", f"{res['probabilidad_prematuro']:.2%}")
+                m2.metric("Clasificación experimental", res["etiqueta_experimental"])
+                m3.metric("Umbral / Versión", f"{res['umbral_aplicado']:.3f} / v{res['modelo_version']}")
+                st.info("Salida experimental para análisis académico. No constituye diagnóstico clínico.")
+
+    with tab_csv:
+        st.subheader("Procesamiento por lote en memoria (sin persistencia)")
+        st.markdown(
+            f"Cargue un archivo CSV con las columnas exactas del esquema: `{', '.join(FEATURE_COLUMNS)}`. "
+            f"Opcionalmente puede incluir `{TARGET_COL}` (0 o 1) únicamente para evaluación adicional del lote "
+            "(no se utiliza como entrada de predicción). Límite por lote: {MAX_CSV_ROWS:,} filas."
+        )
+
+        tpl_df = build_synthetic_template()
+        st.download_button(
+            label="Descargar plantilla CSV sintética",
+            data=tpl_df.to_csv(index=False).encode("utf-8"),
+            file_name="plantilla_parto_prematuro_sintetica.csv",
+            mime="text/csv",
+        )
+
+        with st.expander("Referencia de códigos categóricos"):
+            st.write("**estado_civil:**", ESTADO_CIVIL_LABELS)
+            st.write("**nivel_educacion:**", NIVEL_EDUCACION_LABELS)
+            st.write("**pluralidad:**", PLURALIDAD_LABELS)
+
+        uploaded = st.file_uploader("Seleccionar archivo CSV", type=["csv"])
+        if uploaded is not None:
+            try:
+                df_in = pd.read_csv(uploaded)
+            except Exception as exc:
+                st.error(f"No se pudo leer el CSV: {exc}")
+                df_in = None
+
+            if df_in is not None:
+                if len(df_in) > MAX_CSV_ROWS:
+                    st.error(f"El archivo tiene {len(df_in):,} filas y supera el límite de {MAX_CSV_ROWS:,}.")
+                else:
+                    df_valid, y_true_batch, errs = validate_and_prepare_df(df_in)
+                    if errs:
+                        for e in errs:
+                            st.error(e)
+                    else:
+                        preds_df = predict_batch(df_valid, bundle)
+                        st.success(f"Procesadas {len(preds_df):,} filas correctamente en memoria.")
+                        st.dataframe(preds_df.head(50), use_container_width=True)
+
+                        csv_out = preds_df.to_csv(index=False).encode("utf-8")
+                        st.download_button(
+                            label="Descargar resultados en CSV",
+                            data=csv_out,
+                            file_name="predicciones_experimentales.csv",
+                            mime="text/csv",
+                        )
+
+                        if y_true_batch is not None:
+                            st.divider()
+                            st.subheader("Evaluación adicional del lote (etiqueta real provista en CSV)")
+                            st.caption("Esta evaluación es independiente de la prueba reservada del modelo.")
+                            y_prob_b = preds_df["probabilidad_prematuro"].values
+                            y_pred_b = preds_df["prediccion_binaria"].values
+                            c1, c2, c3, c4 = st.columns(4)
+                            c1.metric("Accuracy lote", f"{accuracy_score(y_true_batch, y_pred_b):.4f}")
+                            c2.metric("Recall lote", f"{recall_score(y_true_batch, y_pred_b, zero_division=0):.4f}")
+                            c3.metric("Precision lote", f"{precision_score(y_true_batch, y_pred_b, zero_division=0):.4f}")
+                            c4.metric("F1 lote", f"{f1_score(y_true_batch, y_pred_b, zero_division=0):.4f}")
+                            if len(set(y_true_batch)) == 2:
+                                st.write(
+                                    f"ROC-AUC lote: `{roc_auc_score(y_true_batch, y_prob_b):.4f}` | "
+                                    f"PR-AUC lote: `{average_precision_score(y_true_batch, y_prob_b):.4f}`"
+                                )
+                            cm_b = confusion_matrix(y_true_batch, y_pred_b, labels=[0, 1]).tolist()
+                            render_confusion_matrix(cm_b, title="Matriz de confusión del lote cargado")
+
+    with tab_res:
+        st.subheader("Métricas reales registradas")
+        st.markdown(
+            f"- **Ejecución:** `{contract['run_id']}` ({contract['fecha']})\n"
+            f"- **Modelo seleccionado:** `{contract['modelo_seleccionado']}` (v{contract['modelo_version']})\n"
+            f"- **Fuentes:** {', '.join(contract['fuentes'])}\n"
+            f"- **Partición:** {contract['particion']}\n"
+            f"- **Umbral elegido en validación:** `{contract['umbral_validacion']}`"
+        )
+
+        st.markdown("#### Comparación de modelos en validación (meses 9-10)")
+        comp_rows = []
+        for m_name, vals in contract.get("comparacion_validacion", {}).items():
+            comp_rows.append(
+                {
+                    "Modelo": m_name,
+                    "ROC-AUC": round(vals["roc_auc"], 4),
+                    "PR-AUC": round(vals["pr_auc"], 4),
+                    "F1 (umbral val)": round(vals["f1_opt_val"], 4),
+                    "Umbral": vals["umbral_val"],
+                    "Accuracy (0.5)": round(vals["accuracy_05"], 4),
+                }
+            )
+        st.dataframe(pd.DataFrame(comp_rows), use_container_width=True)
+
+        st.markdown("#### Desempeño por conjunto")
+        metric_rows = []
+        labels_map = {
+            "train": "Entrenamiento (mes 1-8)",
+            "val": "Validación (mes 9-10)",
+            "test": "Prueba interna (mes 11-12)",
+            "test_BR": "Prueba Brasil (mes 11-12)",
+            "test_US": "Prueba EE. UU. (mes 11-12)",
+        }
+        for key, label in labels_map.items():
+            m = contract["metricas"].get(key)
+            if m:
+                metric_rows.append(
+                    {
+                        "Conjunto": label,
+                        "N": m["n"],
+                        "Prevalencia": round(m["prevalencia"], 4),
+                        "Accuracy": round(m["accuracy"], 4),
+                        "Recall": round(m["recall"], 4),
+                        "Especificidad": round(m["especificidad"], 4) if m["especificidad"] is not None else None,
+                        "Precision": round(m["precision"], 4),
+                        "F1": round(m["f1"], 4),
+                        "ROC-AUC": round(m["roc_auc"], 4),
+                        "PR-AUC": round(m["pr_auc"], 4),
+                        "Brier": round(m["brier_score"], 4),
+                    }
+                )
+        st.dataframe(pd.DataFrame(metric_rows), use_container_width=True)
+
+        if contract["metricas"].get("ecuador_externa") is None:
+            st.warning(
+                "Prueba externa Ecuador (INEC ENV 2024): No disponible todavía "
+                "(requiere descarga manual tras inicio de sesión y aceptación de términos en ANDA INEC)."
+            )
+
+        c_left, c_right = st.columns(2)
+        with c_left:
+            render_confusion_matrix(
+                contract["metricas"]["test"]["matriz_confusion"],
+                title="Prueba interna (mes 11-12)",
+            )
+        with c_right:
+            render_confusion_matrix(
+                contract["metricas"]["val"]["matriz_confusion"],
+                title="Validación (mes 9-10)",
+            )
+
+        st.markdown("#### Gráficas de entrenamiento y evaluación")
+        g_col1, g_col2 = st.columns(2)
+        curvas_p = contract["graficas"].get("curvas_entrenamiento")
+        eval_p = contract["graficas"].get("curvas_roc_pr_test")
+        with g_col1:
+            if curvas_p and os.path.exists(curvas_p):
+                st.image(curvas_p, caption="Curvas de pérdida y accuracy (MLP)")
+            else:
+                st.info("Curvas de entrenamiento no disponibles.")
+        with g_col2:
+            if eval_p and os.path.exists(eval_p):
+                st.image(eval_p, caption="Curvas ROC y Precision-Recall (Prueba final)")
+            else:
+                st.info("Curvas ROC/PR no disponibles.")
+
+
+if __name__ == "__main__":
+    main()

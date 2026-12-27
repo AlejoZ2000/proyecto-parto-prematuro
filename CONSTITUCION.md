@@ -1,0 +1,11 @@
+# Constitución del proyecto
+
+1. Objetivo: prototipo académico reproducible para estudiar la relación de factores maternos y obstétricos con nacimientos prematuros, con evaluación en Ecuador. No realizar diagnóstico ni uso clínico.
+2. Datos reales, fuentes citadas, control de calidad y respeto de sus condiciones. Los datos privados de salud no deben cargarse a un sitio público; usar registros públicos autorizados y sintéticos para demostraciones.
+3. Mantener consistencia entre pregunta, población, horizonte temporal, variables y salida. Los datos al nacimiento pueden servir para análisis retrospectivo, pero por sí solos no demuestran una predicción clínica prenatal.
+4. Se permite combinar fuentes compatibles después de armonizar definiciones, períodos y unidades. La evaluación externa ecuatoriana no debe filtrarse al entrenamiento combinado. Documentar las fuentes, proporciones y restricciones.
+5. No usar semanas de gestación como predictor al construir la etiqueta, ni peso, talla, Apgar, tipo de parto u otros datos posteriores. Antecedentes y controles solo si su definición y disponibilidad en el horizonte se justifican; total de controles del embarazo no se usa para predicción prenatal temprana. Resultados de embarazos previos solo si se comprueba exclusión del actual.
+6. Meta: accuracy de entrenamiento y validación superior a 0.85 cuando sea posible y evaluación final independiente; no se garantiza ni se optimiza como único objetivo. Reportar resultados aunque no se alcance. Informar recall, especificidad, precision, F1, PR-AUC, ROC-AUC, calibración y matriz de confusión. Ninguna métrica asegura ausencia de sesgo.
+7. Elegir modelos de acuerdo con datos; MLP es punto de partida razonable para tablas, no decisión irrevocable. LSTM o Transformer solo si existe una justificación y datos adecuados. Comparar con modelos simples.
+8. Interfaz entendible, responsive y eficiente; métricas verdaderas trazables al artefacto; carga individual y por CSV sin persistencia; no transmitir datos sensibles. Despliegue público solo para demostración académica autorizada.
+9. Desarrollar con rapidez responsable: pequeñas comprobaciones útiles, no ciclos de auditoría innecesarios. Mantener trazabilidad y un único estado operativo.

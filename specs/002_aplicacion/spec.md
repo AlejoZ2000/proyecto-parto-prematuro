@@ -1,0 +1,7 @@
+# Spec 002: aplicación web
+
+Formulario individual y CSV por lote, responsive en escritorio y móvil, en español claro. Entradas derivadas exclusivamente del esquema validado; sin pedir edad gestacional final u otros datos que revelen la etiqueta. Mostrar salida experimental con valor y versión, sin recomendaciones clínicas. Carga opcional de etiquetas reales permite evaluación adicional, identificada como tal, siempre fuera de las variables predictoras.
+
+Mostrar resultados reales de entrenamiento, validación, prueba interna y prueba externa si existen, con tamaño, fuente y fecha. Incluir matriz de confusión con filas reales, columnas predichas y definición de positivo prematuro; métricas de clasificación y gráficas de entrenamiento. Si una métrica no existe, mostrar no disponible. Descargar plantilla y resultados CSV. Validar errores de esquema, valores desconocidos, tamaño y columnas. Procesar en memoria por sesión sin persistencia, no registrar valores por fila ni enviar datos a terceros. Demo con datos sintéticos, no información identificable. No autenticar ni almacenar historiales.
+
+Aceptación: aplicaciones cargan solo artefactos reales compatibles; mismo preprocessing de entrenamiento; fallan con mensaje claro ante archivos o modelos ausentes y CSV no válido; un lote sintético válido produce igual resultado a ejecución directa; métricas visualizadas coinciden con JSON de salida; navegación móvil usable. Una verificación funcional focalizada cubre formulario, CSV, resultados y descarga.

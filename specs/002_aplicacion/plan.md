@@ -1,0 +1,3 @@
+# Plan 002
+
+Streamlit como primera alternativa; implementación modular. Estructura sugerida app.py, src/inference.py, src/ui y artifacts. Cachear el modelo confiable una vez, procesar lotes limitados y no iniciar entrenamiento en servidor. Estilo sobrio sin adornos excesivos. En gráfico de aprendizaje mostrar solo series disponibles y etiquetar entrenamiento y validación. Para la matriz usar orientación [TN, FP; FN, TP], con filas reales y columnas predichas, clase positiva prematuro; comprobar convención del clasificador. El frontend no debe afirmar uso clínico ni presentar porcentajes inventados.

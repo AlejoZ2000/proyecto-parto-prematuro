@@ -1,0 +1,5 @@
+# Plan 001
+
+Priorizar acceso a INEC, SINASC y CDC con sus guías. Registrar el posible impedimento legal o de acceso y continuar con datos permitidos. Evaluar coste de descarga y memoria; leer por partes si es necesario. Comparar definiciones de variables y cobertura del resultado en cada fuente antes de unir. Preparar particiones fijas por país, año y unidad disponible. Mantener prueba ecuatoriana aislada. Definir MLP pequeña con regularización y early stopping; baseline logística y árbol. Ponderar clases solo en entrenamiento, y calibrar/seleccionar umbral sobre validación sin alterar prueba. Guardar curvas y métricas por etapa. Si la validación combinada no mejora o reduce aplicabilidad, usar modelo Ecuador cuando sea mejor justificado; documentar.
+
+Contratos y ejemplos se definen solo después de inspeccionar diccionarios. No usar una muestra sintética para presentar resultados de rendimiento. Generar notebook ejecutado y artefactos bajo control de versiones adecuado, manteniendo datos restringidos fuera de Git.

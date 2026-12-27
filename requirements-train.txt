@@ -1,0 +1,6 @@
+-r requirements.txt
+tensorflow==2.20.0
+matplotlib>=3.9.0
+zipfile-deflate64>=0.2.0
+nbformat>=5.10.0
+nbconvert>=7.16.0
