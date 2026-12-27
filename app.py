@@ -87,16 +87,29 @@ def build_synthetic_template():
 
 
 def main():
-    st.title("Análisis experimental de riesgo de parto prematuro")
-    st.markdown(
-        """
-        Prototipo académico reproducible (Deep Learning 2) entrenado con registros públicos de nacidos vivos
-        (**SINASC Brasil 2024** y **CDC/NCHS EE. UU. 2024**).
-        **Limitación importante:** Estudio retrospectivo basado únicamente en factores basales maternos,
-        antecedentes obstétricos previos y pluralidad. No utiliza variables post-nacimiento ni sustituye
-        criterio médico; **no tiene uso clínico ni diagnóstico**.
-        """
-    )
+    st.markdown("""
+        <style>
+        .stApp { background: #f5f8fa; color: #183448; }
+        .block-container { max-width: 1200px; padding-top: 2rem; padding-bottom: 4rem; }
+        .hero { background: linear-gradient(120deg, #123d50, #216a70); border-radius: 20px;
+                padding: 2rem 2.3rem; color: white; margin-bottom: 1rem; }
+        .hero h1 { color: white; font-size: clamp(1.8rem, 4vw, 2.7rem); margin: .35rem 0; padding: 0; }
+        .hero p { color: #e0f1ef; margin: .5rem 0 0; max-width: 780px; font-size: 1.05rem; }
+        .eyebrow { color: #a8dfd5; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+        .stTabs [data-baseweb="tab-list"] { gap: .5rem; border-bottom: 1px solid #d4e2e6; }
+        .stTabs [data-baseweb="tab"] { padding: .8rem 1rem; font-weight: 600; white-space: normal; }
+        .stTabs [aria-selected="true"] { color: #12675f; }
+        div[data-testid="stMetric"] { background: white; border: 1px solid #dce9e9; border-radius: 14px; padding: 1rem; }
+        div[data-testid="stForm"] { background: white; border: 1px solid #dce9e9; border-radius: 16px; padding: 1.3rem; }
+        .stButton button[kind="primary"], .stFormSubmitButton button { border-radius: 9px; }
+        @media (max-width: 640px) { .block-container { padding-top: 1rem; } .hero { padding: 1.4rem; } }
+        </style>
+        <div class="hero"><div class="eyebrow">Proyecto académico · análisis de datos</div>
+        <h1>Parto prematuro: exploración y predicción</h1>
+        <p>Una herramienta para demostrar cómo un modelo analiza información materna y obstétrica, y para consultar sus resultados.</p></div>
+        """, unsafe_allow_html=True)
+    st.warning("Prototipo experimental para fines académicos. No es una herramienta clínica ni proporciona diagnósticos.")
+    st.caption("Estudio retrospectivo con registros de nacidos vivos de Brasil y EE. UU. (2024). La evaluación externa utiliza datos de Ecuador cuando está disponible.")
 
     try:
         bundle = get_model_bundle()
@@ -113,7 +126,9 @@ def main():
     )
 
     with tab_ind:
-        st.subheader("Formulario de entrada (esquema armonizado)")
+        st.subheader("Evaluar un caso")
+        st.write("Introduzca los datos solicitados y calcule una estimación experimental. Para una demostración, puede cargar un ejemplo sintético.")
+        st.info("Use únicamente datos sintéticos o públicos autorizados; no introduzca información personal de salud.")
         st.caption(
             f"Modelo activo: `{contract['modelo_seleccionado']}` (v{bundle['version']}) | "
             f"Umbral de validación: `{bundle['threshold']:.3f}`"
@@ -126,6 +141,8 @@ def main():
             st.session_state.demo_loaded = True
 
         with st.form("form_individual"):
+            st.markdown("**Datos y antecedentes**")
+            st.caption("Los antecedentes se refieren a embarazos anteriores, no al embarazo actual.")
             col1, col2 = st.columns(2)
             with col1:
                 edad_madre = st.number_input(
@@ -205,6 +222,8 @@ def main():
                     st.error(e)
             else:
                 res = predict_batch(df_val, bundle).iloc[0]
+                st.subheader("Resultado de la estimación")
+                st.write("La probabilidad es la salida del modelo; la clasificación se obtiene comparándola con el umbral elegido en validación.")
                 m1, m2, m3 = st.columns(3)
                 m1.metric("Probabilidad estimada (<37 sem)", f"{res['probabilidad_prematuro']:.2%}")
                 m2.metric("Clasificación experimental", res["etiqueta_experimental"])
@@ -212,11 +231,13 @@ def main():
                 st.info("Salida experimental para análisis académico. No constituye diagnóstico clínico.")
 
     with tab_csv:
-        st.subheader("Procesamiento por lote en memoria (sin persistencia)")
+        st.subheader("Evaluar varios casos con un CSV")
+        st.write("1. Descargue la plantilla sintética.  2. Complete las filas con el mismo formato.  3. Cargue el archivo y descargue las predicciones.")
+        st.info("Los archivos se procesan en memoria. Para la demostración, use datos sintéticos y no incluya información identificable.")
         st.markdown(
             f"Cargue un archivo CSV con las columnas exactas del esquema: `{', '.join(FEATURE_COLUMNS)}`. "
             f"Opcionalmente puede incluir `{TARGET_COL}` (0 o 1) únicamente para evaluación adicional del lote "
-            "(no se utiliza como entrada de predicción). Límite por lote: {MAX_CSV_ROWS:,} filas."
+            f"(no se utiliza como entrada de predicción). Límite por lote: {MAX_CSV_ROWS:,} filas."
         )
 
         tpl_df = build_synthetic_template()
@@ -251,6 +272,7 @@ def main():
                     else:
                         preds_df = predict_batch(df_valid, bundle)
                         st.success(f"Procesadas {len(preds_df):,} filas correctamente en memoria.")
+                        st.caption("Vista previa de hasta 50 filas; el archivo descargado contiene todas las predicciones.")
                         st.dataframe(preds_df.head(50), use_container_width=True)
 
                         csv_out = preds_df.to_csv(index=False).encode("utf-8")
@@ -281,7 +303,19 @@ def main():
                             render_confusion_matrix(cm_b, title="Matriz de confusión del lote cargado")
 
     with tab_res:
-        st.subheader("Métricas reales registradas")
+        st.subheader("Cómo se comportó el modelo")
+        st.write("Estos resultados proceden de la ejecución registrada. La validación se usó para seleccionar el modelo y el umbral; las pruebas muestran su desempeño en datos reservados o externos.")
+        st.info("La exactitud por sí sola no describe todo el desempeño: el recall indica qué proporción de los casos prematuros reales fue identificada. Las métricas no garantizan un resultado individual.")
+        with st.expander("Cómo leer las métricas"):
+            st.markdown("""
+            - **Accuracy (exactitud):** proporción de clasificaciones correctas.
+            - **Recall (sensibilidad):** proporción de casos prematuros reales identificados.
+            - **Especificidad:** proporción de casos a término reales identificados correctamente.
+            - **Precision:** proporción de predicciones de prematuridad que fueron correctas.
+            - **F1:** equilibrio entre precision y recall. **ROC-AUC** y **PR-AUC** resumen la capacidad de discriminación en distintos umbrales.
+            - **Brier:** error de las probabilidades estimadas; valores menores indican mejor ajuste.
+            """)
+        st.markdown("#### Datos de la ejecución")
         st.markdown(
             f"- **Ejecución:** `{contract['run_id']}` ({contract['fecha']})\n"
             f"- **Modelo seleccionado:** `{contract['modelo_seleccionado']}` (v{contract['modelo_version']})\n"
@@ -291,6 +325,7 @@ def main():
         )
 
         st.markdown("#### Comparación de modelos en validación (meses 9-10)")
+        st.caption("La selección se basó en PR-AUC. La columna accuracy (0.5) usa un umbral diferente del elegido para las demás métricas indicadas.")
         comp_rows = []
         for m_name, vals in contract.get("comparacion_validacion", {}).items():
             comp_rows.append(
@@ -341,6 +376,8 @@ def main():
                 "(requiere descarga manual tras inicio de sesión y aceptación de términos en ANDA INEC)."
             )
 
+        st.markdown("#### Matrices de confusión")
+        st.caption("Las filas muestran el resultado real y las columnas la clasificación del modelo. La diagonal contiene los aciertos; las otras celdas muestran errores.")
         c_left, c_right = st.columns(2)
         with c_left:
             render_confusion_matrix(

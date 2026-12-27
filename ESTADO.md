@@ -25,6 +25,12 @@ Fecha inicial: 27 de diciembre de 2026.
   - Prueba externa Ecuador INEC ENV 2024 (`n=211,138`, prevalencia `7.83%`): Accuracy `0.8466`, Recall `0.2491`, Especificidad `0.8973`, Precision `0.1709`, F1 `0.2027`, ROC-AUC `0.5981`, PR-AUC `0.1929`, Brier `0.0686`, Matriz `[[174625, 19979], [12415, 4119]]`.
 - **Brecha frente a la meta de accuracy > 0.85:** Con umbral estándar `0.50`, los modelos superan `0.899` de accuracy en validación por el desbalance (~10.7% positivos), pero con recall mínimo; al ajustar el umbral en validación (`0.14`) para equilibrar F1 y recall, el accuracy queda en `0.8428` (val), `0.8393` (test) y `0.8466` (Ecuador externa). La limitación principal es el uso exclusivo de 8 variables basales y antecedentes obstétricos previos armonizables con INEC, sin biomarcadores clínicos ni datos longitudinales.
 
+## Mejora visual de la aplicación
+
+- Se reorganizó `app.py` con una cabecera, estilos adaptables, instrucciones para las evaluaciones y explicaciones de métricas y matrices, sin cambiar el modelo ni los cálculos.
+- Verificación con Streamlit AppTest: carga inicial, ejemplo sintético y predicción individual sin excepciones. La plantilla sintética produjo dos predicciones mediante el flujo compartido de validación e inferencia. La limpieza de un directorio temporal del entorno mostró un aviso de permisos al finalizar.
+- Pendiente: comprobación visual en navegador y actualización del servicio de Render por el usuario.
+
 ## Siguiente acción
 
 - Repositorio público actualizado en GitHub (`AlejoZ2000/proyecto-parto-prematuro`), listo para que el usuario lo enlace en Render usando `render.yaml`.
