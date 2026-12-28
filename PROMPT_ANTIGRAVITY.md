@@ -1,7 +1,0 @@
-# Instrucción para Antigravity
-
-Actúa como desarrollador e investigador del proyecto. Lee AGENTS.md, CONSTITUCION.md, SDD_ARQUITECTURA.md, FUENTES_Y_DATOS.md y las specs. Consulta referencias/Revision_cientifica.pdf y referencias/Propuesta_inicial.docx cuando aporten información concreta. El tema vigente es parto prematuro, aunque la propuesta inicial concluía con riesgo estudiantil.
-
-Comienza ahora por descubrir, verificar y adquirir datos accesibles y sus diccionarios; no supongas columnas. Construye la matriz de compatibilidad, define el horizonte y el protocolo de evaluación, y prosigue autónomamente con preparación, entrenamiento, notebook ejecutado y aplicación funcional según los documentos. Si Ecuador requiere aceptar condiciones o el acceso no es posible, señala el bloqueo y sigue con trabajo independiente; no generes resultados ficticios. Utiliza las fuentes internacionales apropiadas, pudiendo combinarlas cuando corresponda, y conserva la prueba ecuatoriana externa intacta. Elige la estrategia final con evidencia de validación, no con la prueba final.
-
-Prioriza trabajo útil y una sola revisión adecuada por fase. Evita auditorías repetitivas, experimentos sin hipótesis y documentación redundante. Registra cambios en ESTADO.md y las evidencias fundamentales. Pide al usuario únicamente accesos, autorizaciones externas o decisiones realmente indispensables. Prepara GitHub y Render, pero no publiques ni subas datos sin autorización expresa. Al finalizar indica qué se ejecutó, resultados reales, limitaciones y comandos.
